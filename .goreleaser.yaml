@@ -2,9 +2,9 @@
 #
 # Satisfies: B1, B2, T1, T2, T3, S1, S2, O3,
 #            RT-1 (smoke hook), RT-2 (SOURCE_DATE_EPOCH),
-#            RT-3 (channel-independent), RT-4 (brew downloads tarball),
+#            RT-3 (channel-independent), RT-4 (brew cask downloads tarball),
 #            RT-8 (CHANNEL= env scoping via --skip),
-#            RT-10 (brew audit hook in release.yml),
+#            RT-10 (brew cask audit in release.yml),
 #            RT-12 (SHA256 checksums), RT-13 (fires on SemVer tags only).
 #
 # Schema: v2 (goreleaser/goreleaser v2.11+). Validate locally with
@@ -19,8 +19,9 @@ project_name: phronesis
 # `-tags=prod` build downstream has something to //go:embed.
 before:
   hooks:
-    - cmd: bash -c "cd frontend && npm ci && npm run build"
-    - cmd: bash -c "rm -rf internal/webfs/dist && mkdir -p internal/webfs/dist && cp -R frontend/dist/. internal/webfs/dist/"
+    # Plain strings: GoReleaser >= 2.20 rejects the `- cmd:` map form here.
+    - bash -c "cd frontend && npm ci && npm run build"
+    - bash -c "rm -rf internal/webfs/dist && mkdir -p internal/webfs/dist && cp -R frontend/dist/. internal/webfs/dist/"
     - go mod download
 
 # Review response I3: proxy:true uses GOPROXY for module resolution,
@@ -71,7 +72,7 @@ checksum:
 # RT-13: SemVer tag is the source of the version string. Snapshot builds
 # (no tag) get a distinct name so they can't be confused with releases.
 snapshot:
-  version_template: "{{ incpatch .Version }}-dev+{{.ShortCommit}}"
+  version_template: "{{ incpatch .Version }}-dev.{{.ShortCommit}}"  # no "+": invalid in Docker tags
 
 changelog:
   sort: asc
@@ -82,12 +83,16 @@ changelog:
       - "^test:"
       - "^chore:"
 
-# RT-4 + S2 + DRT-4: Homebrew formula DOWNLOADS the release tarball and
-# verifies its SHA256. It does NOT invoke `go build`. The formula is
-# pushed to the separate tap repository.
-brews:
+# RT-4 + S2 + DRT-4: Homebrew cask DOWNLOADS the release tarball and
+# verifies its SHA256. It does NOT invoke `go build`. The cask is pushed
+# to the separate tap repository (Casks/phronesis.rb).
+# Migrated from `brews` (formula), which GoReleaser deprecated in v2.10;
+# `goreleaser check` fails on the deprecation (decision 2026-11-29,
+# docs/decisions.md).
+homebrew_casks:
   - name: phronesis
     ids: [phronesis-archive]
+    binaries: [phronesis]
     repository:
       owner: dhanesh
       name: homebrew-phronesis
@@ -96,17 +101,22 @@ brews:
       # PAT. The token is stored as the `HOMEBREW_TAP_TOKEN` repo secret
       # and consumed only by the release workflow.
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
-    description: "phronesis — markdown wiki + collaboration server"
+    description: "Markdown wiki and collaboration server"  # brew style: capitalised, not starting with the name
     homepage: "https://github.com/dhanesh/phronesis"
-    license: "MIT"
-    # Post-install hook: verify the binary actually runs. This duplicates
-    # the CI smoke (O2/RT-1) at install time, catching any Homebrew-
-    # specific path or permission issue.
-    test: |
-      system "#{bin}/phronesis", "--version"
-    # No `depends_on "go"` — we ship the compiled binary (RT-4).
-    # Homebrew v5.0+ DSL: use `url` + `sha256` only; `needs` and
-    # `conflicts_with formula:` are deprecated (S5, RT-10).
+    # The binaries are not Apple-signed or notarized, and Homebrew
+    # quarantines cask downloads, so Gatekeeper would refuse to run them.
+    # Remove the quarantine bit on install (GoReleaser's documented
+    # fallback). Drop this hook once signing + notarization are set up.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/phronesis"]
+          end
+    caveats: |
+      phronesis is not signed by Apple yet. On macOS this cask removes the
+      quarantine attribute from the phronesis binary after install so that
+      Gatekeeper lets it run.
 
 # B1 + RT-3: Docker channel. ghcr.io push is its own pipeline stage per
 # the GH Actions workflow; failure here does not fail the GH Release.

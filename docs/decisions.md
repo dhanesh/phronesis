@@ -91,3 +91,20 @@ resume or context compaction.
     `safeNext` (0.79), Dockerfile DS031 on a key *path* (0.84).
   - Rewrite the two super-linear editor regexes (0.77): a collaborator's
     crafted line could stall every viewer's editor.
+- **Dependabot PRs and the release pipeline (user, 2026-11-29).** "review and
+  merge the dependabot PRs", then "push the fix and migrate to
+  homebrew_casks".
+  - Merged all 8 Dependabot PRs. Jev gated the Actions majors (Noul
+    0.74-0.89). goreleaser-action v7 (0.59, uncertain) was proven by a
+    release-job dry run on GitHub instead. #32 (sqlite) was merged with
+    `test (darwin-amd64)` red: wall-clock tests unrelated to sqlite
+    (Jev "related" 0.15).
+  - The dry run found `main`'s release pipeline broken regardless of the
+    action version: GoReleaser 2.20 rejects `- cmd:` hooks, snapshot
+    versions with `+` are invalid Docker tags, and `goreleaser check`
+    fails on the deprecated `brews`. Fixed all three; Homebrew now uses
+    `homebrew_casks` (ADR-9 in `docs/dist-packaging/DECISIONS.md`).
+  - Unsigned macOS binaries: the cask removes the quarantine attribute in
+    a macOS-only postflight step, with a caveat. Jev ranked this first
+    (1.45 vs 0.72) at low confidence (0.16); a reasoning pass agreed.
+    Provisional: revisit when Apple signing is set up.

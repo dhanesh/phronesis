@@ -172,11 +172,11 @@ jobs:
   # `brew audit` fails the release still stands and a human acts on the
   # alert. (S5 / RT-10.)
   #
-  # Review response I1: original implementation used `brew audit Formula/...`
-  # which doesn't parse as a tap-qualified name. Rewrote to drop the
-  # formula into a local in-place tap, then audit by the tap-qualified
-  # formula identifier. Gated on secrets.HOMEBREW_TAP_TOKEN presence so
-  # the first release (before tap provisioning) doesn't flake the step.
+  # Audits the cask GoReleaser pushed to the tap (Casks/phronesis.rb,
+  # homebrew_casks since 2026-11-29). It is copied into a local tap and
+  # audited by its tap-qualified name. continue-on-error: before the tap
+  # and HOMEBREW_TAP_TOKEN exist, the checkout fails without failing the
+  # release.
   audit-brew:
     needs: release
     runs-on: macos-15
@@ -191,11 +191,15 @@ jobs:
           path: homebrew-phronesis
           ref: main
 
-      - name: stage formula into a local tap
+      - name: stage cask into a local tap
         run: |
           TAP_DIR="$(brew --repository)/Library/Taps/local/homebrew-phronesis"
-          mkdir -p "$TAP_DIR/Formula"
-          cp homebrew-phronesis/Formula/phronesis.rb "$TAP_DIR/Formula/"
+          mkdir -p "$TAP_DIR/Casks"
+          cp homebrew-phronesis/Casks/phronesis.rb "$TAP_DIR/Casks/"
 
-      - name: brew audit --strict --new
-        run: brew audit --strict --new local/phronesis/phronesis
+      # brew audit refuses casks from untrusted taps (brew install trusts a
+      # tap-qualified cask by itself; audit does not).
+      - name: brew audit --cask --strict --new
+        run: |
+          brew trust local/phronesis
+          brew audit --cask --strict --new local/phronesis/phronesis

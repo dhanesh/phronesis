@@ -88,12 +88,13 @@ status update.
 
 ## RB-4: Homebrew tap push fails (`brew audit` or token)
 
-**Trigger.** `release` succeeds for GH + Docker; Homebrew formula
-push fails OR `audit-brew` job flags the emitted formula.
+**Trigger.** `release` succeeds for GH + Docker; Homebrew cask
+push fails OR `audit-brew` job flags the emitted cask
+(`Casks/phronesis.rb`).
 
 **Related constraint.** S5, RT-4, RT-10.
 
-**Severity.** Low — Homebrew users can't `brew upgrade phronesis`
+**Severity.** Low — Homebrew users can't `brew upgrade --cask phronesis`
 yet, but everything else is live.
 
 **Reversibility.** TWO_WAY.
@@ -101,9 +102,10 @@ yet, but everything else is live.
 **Steps.**
 1. If token error: rotate `HOMEBREW_TAP_TOKEN` (fine-scoped deploy
    key on the tap repo).
-2. If audit error: read the audit output. Common post-Homebrew-5.0
-   issues include use of `needs` or `conflicts_with formula:` (both
-   deprecated). Update the template in `.goreleaser.yaml`'s `brews`
+2. If audit error: read the audit output. `Refusing to load cask ...
+   from untrusted tap` means the `brew trust` line is missing from the
+   job. Otherwise update the template in `.goreleaser.yaml`'s
+   `homebrew_casks`
    block.
 3. Re-run with `make release CHANNEL=homebrew` (or re-run the release
    job).
