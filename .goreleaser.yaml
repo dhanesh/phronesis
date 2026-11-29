@@ -19,8 +19,9 @@ project_name: phronesis
 # `-tags=prod` build downstream has something to //go:embed.
 before:
   hooks:
-    - cmd: bash -c "cd frontend && npm ci && npm run build"
-    - cmd: bash -c "rm -rf internal/webfs/dist && mkdir -p internal/webfs/dist && cp -R frontend/dist/. internal/webfs/dist/"
+    # Plain strings: GoReleaser >= 2.20 rejects the `- cmd:` map form here.
+    - bash -c "cd frontend && npm ci && npm run build"
+    - bash -c "rm -rf internal/webfs/dist && mkdir -p internal/webfs/dist && cp -R frontend/dist/. internal/webfs/dist/"
     - go mod download
 
 # Review response I3: proxy:true uses GOPROXY for module resolution,
@@ -71,7 +72,7 @@ checksum:
 # RT-13: SemVer tag is the source of the version string. Snapshot builds
 # (no tag) get a distinct name so they can't be confused with releases.
 snapshot:
-  version_template: "{{ incpatch .Version }}-dev+{{.ShortCommit}}"
+  version_template: "{{ incpatch .Version }}-dev.{{.ShortCommit}}"  # no "+": invalid in Docker tags
 
 changelog:
   sort: asc
