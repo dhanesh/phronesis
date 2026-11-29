@@ -31,7 +31,7 @@ Every SemVer release publishes to: (1) GitHub Releases (tarballs + checksums), (
 
 Releases fire on git tags matching `v[MAJOR].[MINOR].[PATCH]`. No rolling-main or date-based releases. The tag drives the version string injected into the binary.
 
-> **Rationale:** Locks consumer expectation — `brew install phronesis@0.2.0` points at a specific immutable artifact set. Changing this later (e.g., moving to CalVer) is a breaking contract change for downstream consumers, so it's INVARIANT from v1.
+> **Rationale:** Locks consumer expectation — the `v0.2.0` GitHub Release (and the cask version it pins) points at a specific immutable artifact set. Changing this later (e.g., moving to CalVer) is a breaking contract change for downstream consumers, so it's INVARIANT from v1.
 > **Quality:** 3 / 3 / 3.
 
 ---
@@ -125,9 +125,9 @@ A `SHA256SUMS` file covering every artifact in the release (tarballs, zips, `.de
 > **Source:** WebSearch amendment (iter-2) — sigstore/cosign docs + GitHub Blog's container-signing guide.
 > **Quality:** 3 / 3 / 3.
 
-#### S2: Homebrew formula DOWNLOADS the release tarball; does not rebuild
+#### S2: Homebrew cask DOWNLOADS the release tarball; does not rebuild
 
-The `Formula/phronesis.rb` in `homebrew-phronesis` references the release tarball's URL + SHA256 and installs by extracting it. It does NOT `system "go", "build"` from source.
+The `Casks/phronesis.rb` in `homebrew-phronesis` references the release tarball's URL + SHA256 and installs by extracting it. It does NOT `system "go", "build"` from source.
 
 > **Rationale:** Pre-mortem #2A (the surprise you picked): rebuilding via Homebrew's Go toolchain produces a different binary than the goreleaser-built tarball — different linker, different stdlib, different reproducibility guarantee. Single source of truth prevents user-visible behavior drift between channels.
 > **Quality:** 3 / 3 / 3.
@@ -147,13 +147,13 @@ The GitHub Release stage publishes FIRST. Docker, Homebrew, and Linux package st
 > **Type:** boundary — the constraint is on release ORDERING, not on success guarantees for every channel.
 > **Quality:** 3 / 3 / 2 — orderedness is testable; "independence" at retry-envelope level is a design choice to verify by inspection.
 
-#### S5: Homebrew formula passes `brew audit --strict --new` against current API
+#### S5: Homebrew cask passes `brew audit --cask --strict --new` against current API
 
-The formula in `homebrew-phronesis` must pass `brew audit --strict --new` against the current stable Homebrew release in CI. Uses only non-deprecated DSL entries — specifically does not call `needs`, `conflicts_with formula:`, or any member flagged by `odeprecated` at the current Homebrew version. The audit runs as a pipeline gate before the formula update PR is created.
+The cask in `homebrew-phronesis` must pass `brew audit --cask --strict --new` against the current stable Homebrew release in CI. Uses only non-deprecated DSL entries — specifically does not call `needs`, `conflicts_with formula:`, or any member flagged by `odeprecated` at the current Homebrew version. The audit runs in the `audit-brew` job after the cask is pushed; it is non-blocking for the GitHub Release (TN2).
 
 > **Rationale:** Pre-mortem #3B (external) — Homebrew changes formula API, a user's `brew install` starts failing. WebSearch surfaced that Homebrew 5.0.0 (Nov 2025) formally deprecated `Formula#needs` and `conflicts_with formula:` via the `odeprecated` mechanism, and introduced `compatibility_version` + `no_linkage` DSL. A formula using the old DSL will produce audit warnings now and hard failures in a later release. This constraint makes the audit the gate that catches Homebrew's deprecation cycle before users hit it.
 > **Source:** WebSearch amendment (iter-2) — brew.sh/2025/11/12/homebrew-5.0.0 + docs.brew.sh/Deprecating-Disabling-and-Removing.
-> **Type:** invariant — the audit is not optional for a published formula.
+> **Type:** invariant — the audit is not optional for a published cask.
 > **Challenger:** technical-reality — we don't control Homebrew's deprecation schedule.
 > **Quality:** 3 / 3 / 3 — `brew audit --strict --new` is a binary pass/fail check.
 
@@ -415,13 +415,13 @@ GitHub Release publication must succeed for a release to count as shipped. Docke
 **Gap:** No pipeline exists.
 **Resolved by:** TN2 (GH atomic root, others mirrors).
 
-### RT-4: Homebrew formula downloads the release tarball and verifies SHA256
+### RT-4: Homebrew cask downloads the release tarball and verifies SHA256
 
-`brew install phronesis` must not rebuild from source with Homebrew's toolchain. It downloads the `.tar.gz` published on GitHub Releases, verifies the `SHA256SUMS` entry, and installs the pre-built binary.
+`brew install --cask dhanesh/phronesis/phronesis` must not rebuild from source with Homebrew's toolchain. It downloads the `.tar.gz` published on GitHub Releases, verifies the `SHA256SUMS` entry, and installs the pre-built binary.
 
 **Maps to:** S2, B1 (Homebrew channel).
 **Gap:** No Homebrew tap exists; no formula template defined.
-**Resolved by:** goreleaser `brews` module (emits formula automatically).
+**Resolved by:** goreleaser `homebrew_casks` module (emits the cask automatically; migrated from the deprecated `brews` formula module on 2026-11-29).
 
 ### RT-5: Release tool versions are pinned via Go 1.24 `tool` directive in `go.mod`
 
@@ -463,9 +463,9 @@ Make surface stays at 7 targets. Channel selection is a runtime env var: `make r
 **Gap:** No `internal/webfs/` package; `go test ./...` currently works because nothing imports `//go:embed` of `frontend/dist` yet.
 **Resolved by:** TN7 (build-tag gated embed).
 
-### RT-10: Homebrew formula passes `brew audit --strict --new` against v5.0+ API
+### RT-10: Homebrew cask passes `brew audit --cask --strict --new` against v5.0+ API
 
-CI step runs `brew audit` on the emitted formula before pushing to the tap. Catches deprecated DSL (`needs`, `conflicts_with formula:`) per Homebrew 5.0.0 (Nov 2025).
+CI job `audit-brew` runs `brew audit --cask` on the cask GoReleaser pushed to the tap (after the release job; non-blocking). Catches deprecated or invalid cask DSL as Homebrew evolves.
 
 **Maps to:** S5.
 **Gap:** No formula emission or audit step.
@@ -539,7 +539,7 @@ One commit: Makefile + build tags + goreleaser + GH Actions + Homebrew tap boots
 ### Option C: Three-phase (local → CI tests → release automation) [TWO_WAY] ← Recommended
 - **PR1 (closes binding constraint):** Makefile, `-tags=prod` embed stub/prod split, Go 1.24 tool directive, `make build/test/lint/help/clean`. Closes RT-5, RT-6, RT-8, RT-9.
 - **PR2 (verify loop):** GH Actions CI workflow for PRs — native runner matrix runs `make test && make lint` on every push. Closes RT-11 (partial — CI shape).
-- **PR3 (release automation):** `.goreleaser.yaml`, release workflow on `v*.*.*` tags, `SHA256SUMS`, Homebrew tap formula emission + `brew audit`, Docker multi-arch, `.deb`/`.rpm`. Closes RT-1, RT-2, RT-3, RT-4, RT-7, RT-10, RT-12, RT-13, RT-14.
+- **PR3 (release automation):** `.goreleaser.yaml`, release workflow on `v*.*.*` tags, `SHA256SUMS`, Homebrew tap cask emission + `brew audit`, Docker multi-arch, `.deb`/`.rpm`. Closes RT-1, RT-2, RT-3, RT-4, RT-7, RT-10, RT-12, RT-13, RT-14.
 
 - **Satisfies:** All 14 RTs by end of PR3.
 - **Complexity:** Medium (three small PRs).
@@ -557,7 +557,7 @@ Flagged for explicit acknowledgment during m4. None of these are ONE_WAY at the 
 | Publish first SemVer tag `v0.1.0` | REVERSIBLE_WITH_COST | Consumers may have pinned; retagging breaks their lockfiles. Can only move forward (v0.1.1, etc.). |
 | Create public `homebrew-phronesis` tap repo | REVERSIBLE_WITH_COST | Once documented in README, renaming breaks `brew tap` commands. Can deprecate but old URLs linger. |
 | Push first Docker image to `ghcr.io/dhanesh/phronesis:v0.1.0` | REVERSIBLE_WITH_COST | `ghcr` retains pulled digests; deletion doesn't retract existing deployments. |
-| Publish formula referencing tap | REVERSIBLE_WITH_COST | Dependents of the tap (brewfiles, CI configs) must update. |
+| Publish cask referencing tap | REVERSIBLE_WITH_COST | Dependents of the tap (brewfiles, CI configs) must update. |
 
 No pure ONE_WAY steps. All are deferred-consequence — the cost kicks in when real consumers arrive.
 

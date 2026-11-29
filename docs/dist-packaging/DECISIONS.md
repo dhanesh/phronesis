@@ -195,12 +195,39 @@ Traces to: S1 (v2 amendment), RT-12, RT-14.
 
 ---
 
+## ADR-9: Homebrew cask instead of formula (2026-11-29)
+
+**Decision.** Publish to the tap with GoReleaser `homebrew_casks`
+(`Casks/phronesis.rb`) instead of `brews` (`Formula/phronesis.rb`).
+
+**Why.** GoReleaser deprecated `brews` in v2.10, and `goreleaser check`
+(the T7 gate in `release.yml`) exits 1 on any deprecation, so every
+tagged release failed before building. No formula had been published
+yet, so no user migration is needed.
+
+**Consequences.**
+- Install: `brew install --cask dhanesh/phronesis/phronesis`. The cask
+  covers macOS and Linux, amd64 and arm64, and still downloads the
+  release tarball with its SHA256 (S2 / RT-4 unchanged).
+- The binaries are not Apple-signed. Homebrew quarantines cask
+  downloads, so a `postflight` step (macOS only) runs
+  `xattr -dr com.apple.quarantine` on the binary, and a caveat tells
+  the user. A CI control run showed the binary is quarantined without
+  the step and clean with it. Remove the step once signing and
+  notarization exist. Chosen via Jev (score 1.45 vs 0.72, low
+  confidence 0.16) plus a reasoning pass: provisional.
+- `brew audit` refuses casks from an untrusted tap, so `audit-brew`
+  runs `brew trust` first. `brew install` of a tap-qualified cask
+  trusts it by itself.
+- Formula-only features are gone: no `test do` block, no versioned
+  `phronesis@x.y` (versioned casks are GoReleaser Pro).
+
 ## Open items for m5 / m6
 
 - Measure first 10 releases' wall-clock — establish O5 baseline.
 - First `--version` smoke-output from a tagged release — confirm
   buildTime matches `git log -1 --format=%cI <tag>`.
-- First Homebrew formula emission — run `brew audit --strict --new`
+- First Homebrew cask emission — run `brew audit --cask --strict --new`
   manually as well as the CI hook (belt-and-suspenders).
 - Provision the Homebrew tap repo and `HOMEBREW_TAP_TOKEN` deploy
   secret before the first `v*.*.*` tag.

@@ -525,7 +525,7 @@
             "id": "E7",
             "type": "content_match",
             "path": ".goreleaser.yaml",
-            "pattern": "brews:",
+            "pattern": "homebrew_casks:",
             "status": "VERIFIED"
           },
           {
@@ -620,7 +620,7 @@
             "id": "E15",
             "type": "content_match",
             "path": ".goreleaser.yaml",
-            "pattern": "^dockers:|^brews:|^nfpms:|^archives:",
+            "pattern": "^dockers:|^homebrew_casks:|^nfpms:|^archives:",
             "status": "VERIFIED"
           }
         ]
@@ -1045,9 +1045,9 @@
         },
         {
           "id": "INT-D2",
-          "source": ".goreleaser.yaml (brews.repository block)",
+          "source": ".goreleaser.yaml (homebrew_casks.repository block)",
           "target": "github.com/dhanesh/homebrew-phronesis (does not exist yet)",
-          "action": "Create public tap repo with a README + Formula/ directory skeleton before pushing first `v*.*.*` tag. goreleaser will populate Formula/phronesis.rb on first release.",
+          "action": "Create public tap repo with a README + Casks/ directory skeleton before pushing first `v*.*.*` tag. goreleaser will populate Casks/phronesis.rb on first release.",
           "status": "pending",
           "auto_wireable": false,
           "blocking": true,
@@ -1149,9 +1149,9 @@
         "consequence": "ghcr retains pulled digests; deletion doesn't retract existing deployments."
       },
       {
-        "step": "Publish formula in tap referencing release artifacts",
+        "step": "Publish cask in tap referencing release artifacts",
         "reversibility": "REVERSIBLE_WITH_COST",
-        "consequence": "Dependents (brewfiles, CI configs) must update if formula name/tap changes."
+        "consequence": "Dependents (brewfiles, CI configs) must update if cask name/tap changes."
       }
     ]
   },
