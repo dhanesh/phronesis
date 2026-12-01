@@ -108,3 +108,11 @@ resume or context compaction.
     a macOS-only postflight step, with a caveat. Jev ranked this first
     (1.45 vs 0.72) at low confidence (0.16); a reasoning pass agreed.
     Provisional: revisit when Apple signing is set up.
+- **Homebrew tap: use the existing shared tap (user, 2026-12-02).** "i
+  already have a homebrew tap repo being used for my other apps." The cask
+  publishes to `dhanesh/homebrew-tap` (`Casks/phronesis.rb`); install is
+  `brew install --cask dhanesh/tap/phronesis`. Auth follows the tap's
+  existing pattern (mockstar): an SSH deploy key, private half in the
+  `HOMEBREW_TAP_DEPLOY_KEY` secret, replacing the planned
+  `HOMEBREW_TAP_TOKEN`. A separate deploy key for phronesis (not a copy of
+  mockstar's) keeps each publisher revocable on its own.

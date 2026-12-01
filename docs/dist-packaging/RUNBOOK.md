@@ -45,11 +45,11 @@ Deleting it is possible but subtly confusing for watchers.
 
 **Steps.**
 1. Read the goreleaser log: is it a config error (bad template, schema
-   mismatch) or a dependency error (ghcr login, tap token expired)?
+   mismatch) or a dependency error (ghcr login, tap deploy key revoked)?
 2. Config error: fix, delete the tag (`git push :refs/tags/vX.Y.Z`),
    retag.
 3. Dependency error: rotate the affected credential
-   (`HOMEBREW_TAP_TOKEN`) or wait for upstream (`ghcr.io` 5xx) and
+   (`HOMEBREW_TAP_DEPLOY_KEY`) or wait for upstream (`ghcr.io` 5xx) and
    re-run the job.
 4. Check that `goreleaser check` passes on the config before retag:
    ```
@@ -100,8 +100,11 @@ yet, but everything else is live.
 **Reversibility.** TWO_WAY.
 
 **Steps.**
-1. If token error: rotate `HOMEBREW_TAP_TOKEN` (fine-scoped deploy
-   key on the tap repo).
+1. If push/auth error: rotate the deploy key. Generate a new key pair,
+   add the public half as a write-enabled deploy key on
+   `dhanesh/homebrew-tap`, set the private half with
+   `gh secret set HOMEBREW_TAP_DEPLOY_KEY < key`, then delete the old
+   deploy key.
 2. If audit error: read the audit output. `Refusing to load cask ...
    from untrusted tap` means the `brew trust` line is missing from the
    job. Otherwise update the template in `.goreleaser.yaml`'s
