@@ -95,12 +95,18 @@ homebrew_casks:
     binaries: [phronesis]
     repository:
       owner: dhanesh
-      name: homebrew-phronesis
+      # The owner's shared tap (other apps publish there too). The cask
+      # lands in Casks/phronesis.rb (GoReleaser's default directory).
+      name: homebrew-tap
       branch: main
-      # S3 + RT-14: tap push uses a scoped deploy token, NOT a long-lived
-      # PAT. The token is stored as the `HOMEBREW_TAP_TOKEN` repo secret
-      # and consumed only by the release workflow.
-      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+      # S3 + RT-14: the tap push uses an SSH deploy key scoped to the tap
+      # repo, NOT a long-lived PAT. The private key is the
+      # `HOMEBREW_TAP_DEPLOY_KEY` repo secret, consumed only by the release
+      # workflow; the public half is a write-enabled deploy key on
+      # dhanesh/homebrew-tap.
+      git:
+        url: "git@github.com:dhanesh/homebrew-tap.git"
+        private_key: "{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}"
     description: "Markdown wiki and collaboration server"  # brew style: capitalised, not starting with the name
     homepage: "https://github.com/dhanesh/phronesis"
     # The binaries are not Apple-signed or notarized, and Homebrew
