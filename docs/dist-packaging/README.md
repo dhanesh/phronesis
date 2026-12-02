@@ -42,9 +42,11 @@ pipeline level (RT-3 / S4 / TN2):
    failed and no downstream publishes attempt.
 2. **Docker** (`ghcr.io/dhanesh/phronesis:<tag>` + `:latest`,
    multi-arch manifest) — best-effort mirror.
-3. **Homebrew cask** (`brew install --cask dhanesh/phronesis/phronesis`)
+3. **Homebrew cask** (`brew install --cask dhanesh/tap/phronesis`)
    — the cask downloads the GH tarball and verifies SHA256; never
    rebuilds from source (S2 / RT-4). macOS and Linux, amd64 + arm64.
+   Published to the shared tap `dhanesh/homebrew-tap` over SSH
+   (`HOMEBREW_TAP_DEPLOY_KEY`); skipped when that secret is unset.
    The binaries are not Apple-signed yet, so on macOS the cask removes
    the quarantine attribute after install (its caveat says so).
 4. **Linux packages** (`.deb`, `.rpm`) — built by goreleaser's `nfpm`

@@ -8,7 +8,7 @@ Expanded intent: provide a reproducible build / test / lint / release workflow f
 
 Scope locked during m1:
 - Binary matrix: `darwin-arm64`, `darwin-amd64`, `linux-amd64`, `linux-arm64` (no Windows in v1).
-- Channels: GitHub Releases + Docker multi-arch (ghcr.io) + Homebrew tap (github.com/dhanesh/homebrew-phronesis) + Linux `.deb` / `.rpm` packages.
+- Channels: GitHub Releases + Docker multi-arch (ghcr.io) + Homebrew tap (github.com/dhanesh/homebrew-tap, shared with the owner's other apps) + Linux `.deb` / `.rpm` packages.
 - Release model: SemVer tags → GitHub Actions → all channels.
 - Reproducibility: deterministic flags (`-trimpath`, fixed `-ldflags`, pinned Go toolchain) — not fully hermetic.
 - Frontend: embedded in the binary via `//go:embed frontend/dist`.
@@ -21,7 +21,7 @@ Scope locked during m1:
 
 #### B1: Ship to all four distribution channels per release
 
-Every SemVer release publishes to: (1) GitHub Releases (tarballs + checksums), (2) Docker multi-arch image on `ghcr.io`, (3) Homebrew tap at `github.com/dhanesh/homebrew-phronesis`, (4) `.deb` and `.rpm` packages.
+Every SemVer release publishes to: (1) GitHub Releases (tarballs + checksums), (2) Docker multi-arch image on `ghcr.io`, (3) Homebrew tap at `github.com/dhanesh/homebrew-tap`, (4) `.deb` and `.rpm` packages.
 
 > **Rationale:** Each channel has a distinct consumer (curl-users, containerized deploys, Mac dev laptops, Linux server operators). Dropping any channel would regress the distribution surface users can rely on.
 > **Type:** goal (not invariant) — a specific channel can be deferred for a given release if m2 surfaces a cost-heavy tension; scope is negotiable with stakeholder approval.
@@ -127,7 +127,7 @@ A `SHA256SUMS` file covering every artifact in the release (tarballs, zips, `.de
 
 #### S2: Homebrew cask DOWNLOADS the release tarball; does not rebuild
 
-The `Casks/phronesis.rb` in `homebrew-phronesis` references the release tarball's URL + SHA256 and installs by extracting it. It does NOT `system "go", "build"` from source.
+The `Casks/phronesis.rb` in `homebrew-tap` references the release tarball's URL + SHA256 and installs by extracting it. It does NOT `system "go", "build"` from source.
 
 > **Rationale:** Pre-mortem #2A (the surprise you picked): rebuilding via Homebrew's Go toolchain produces a different binary than the goreleaser-built tarball — different linker, different stdlib, different reproducibility guarantee. Single source of truth prevents user-visible behavior drift between channels.
 > **Quality:** 3 / 3 / 3.
@@ -149,7 +149,7 @@ The GitHub Release stage publishes FIRST. Docker, Homebrew, and Linux package st
 
 #### S5: Homebrew cask passes `brew audit --cask --strict --new` against current API
 
-The cask in `homebrew-phronesis` must pass `brew audit --cask --strict --new` against the current stable Homebrew release in CI. Uses only non-deprecated DSL entries — specifically does not call `needs`, `conflicts_with formula:`, or any member flagged by `odeprecated` at the current Homebrew version. The audit runs in the `audit-brew` job after the cask is pushed; it is non-blocking for the GitHub Release (TN2).
+The cask in `homebrew-tap` must pass `brew audit --cask --strict --new` against the current stable Homebrew release in CI. Uses only non-deprecated DSL entries — specifically does not call `needs`, `conflicts_with formula:`, or any member flagged by `odeprecated` at the current Homebrew version. The audit runs in the `audit-brew` job after the cask is pushed; it is non-blocking for the GitHub Release (TN2).
 
 > **Rationale:** Pre-mortem #3B (external) — Homebrew changes formula API, a user's `brew install` starts failing. WebSearch surfaced that Homebrew 5.0.0 (Nov 2025) formally deprecated `Formula#needs` and `conflicts_with formula:` via the `odeprecated` mechanism, and introduced `compatibility_version` + `no_linkage` DSL. A formula using the old DSL will produce audit warnings now and hard failures in a later release. This constraint makes the audit the gate that catches Homebrew's deprecation cycle before users hit it.
 > **Source:** WebSearch amendment (iter-2) — brew.sh/2025/11/12/homebrew-5.0.0 + docs.brew.sh/Deprecating-Disabling-and-Removing.
@@ -417,7 +417,7 @@ GitHub Release publication must succeed for a release to count as shipped. Docke
 
 ### RT-4: Homebrew cask downloads the release tarball and verifies SHA256
 
-`brew install --cask dhanesh/phronesis/phronesis` must not rebuild from source with Homebrew's toolchain. It downloads the `.tar.gz` published on GitHub Releases, verifies the `SHA256SUMS` entry, and installs the pre-built binary.
+`brew install --cask dhanesh/tap/phronesis` must not rebuild from source with Homebrew's toolchain. It downloads the `.tar.gz` published on GitHub Releases, verifies the `SHA256SUMS` entry, and installs the pre-built binary.
 
 **Maps to:** S2, B1 (Homebrew channel).
 **Gap:** No Homebrew tap exists; no formula template defined.
@@ -555,7 +555,7 @@ Flagged for explicit acknowledgment during m4. None of these are ONE_WAY at the 
 | Step | Reversibility | Cost on reversal |
 |------|---------------|------------------|
 | Publish first SemVer tag `v0.1.0` | REVERSIBLE_WITH_COST | Consumers may have pinned; retagging breaks their lockfiles. Can only move forward (v0.1.1, etc.). |
-| Create public `homebrew-phronesis` tap repo | REVERSIBLE_WITH_COST | Once documented in README, renaming breaks `brew tap` commands. Can deprecate but old URLs linger. |
+| Publish into the shared `homebrew-tap` repo | REVERSIBLE_WITH_COST | Once documented in README, moving the cask breaks `brew install dhanesh/tap/phronesis`. Can deprecate but old commands linger. |
 | Push first Docker image to `ghcr.io/dhanesh/phronesis:v0.1.0` | REVERSIBLE_WITH_COST | `ghcr` retains pulled digests; deletion doesn't retract existing deployments. |
 | Publish cask referencing tap | REVERSIBLE_WITH_COST | Dependents of the tap (brewfiles, CI configs) must update. |
 

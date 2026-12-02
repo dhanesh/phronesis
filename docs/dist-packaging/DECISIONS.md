@@ -206,7 +206,7 @@ tagged release failed before building. No formula had been published
 yet, so no user migration is needed.
 
 **Consequences.**
-- Install: `brew install --cask dhanesh/phronesis/phronesis`. The cask
+- Install: `brew install --cask dhanesh/tap/phronesis`. The cask
   covers macOS and Linux, amd64 and arm64, and still downloads the
   release tarball with its SHA256 (S2 / RT-4 unchanged).
 - The binaries are not Apple-signed. Homebrew quarantines cask
@@ -219,6 +219,11 @@ yet, so no user migration is needed.
 - `brew audit` refuses casks from an untrusted tap, so `audit-brew`
   runs `brew trust` first. `brew install` of a tap-qualified cask
   trusts it by itself.
+- The cask goes to the owner's existing shared tap, `dhanesh/homebrew-tap`
+  (2026-12-02, owner: "i already have a homebrew tap repo being used for
+  my other apps"), not a dedicated `homebrew-phronesis` repo. GoReleaser
+  pushes over SSH with a write-enabled deploy key on that repo (private
+  half: `HOMEBREW_TAP_DEPLOY_KEY` secret), the same pattern mockstar uses.
 - Formula-only features are gone: no `test do` block, no versioned
   `phronesis@x.y` (versioned casks are GoReleaser Pro).
 
@@ -229,5 +234,6 @@ yet, so no user migration is needed.
   buildTime matches `git log -1 --format=%cI <tag>`.
 - First Homebrew cask emission — run `brew audit --cask --strict --new`
   manually as well as the CI hook (belt-and-suspenders).
-- Provision the Homebrew tap repo and `HOMEBREW_TAP_TOKEN` deploy
-  secret before the first `v*.*.*` tag.
+- Add a write-enabled deploy key on `dhanesh/homebrew-tap` and its
+  private half as the `HOMEBREW_TAP_DEPLOY_KEY` secret before the first
+  `v*.*.*` tag. Without it, releases skip Homebrew.

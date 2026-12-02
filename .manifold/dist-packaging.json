@@ -1046,9 +1046,9 @@
         {
           "id": "INT-D2",
           "source": ".goreleaser.yaml (homebrew_casks.repository block)",
-          "target": "github.com/dhanesh/homebrew-phronesis (does not exist yet)",
-          "action": "Create public tap repo with a README + Casks/ directory skeleton before pushing first `v*.*.*` tag. goreleaser will populate Casks/phronesis.rb on first release.",
-          "status": "pending",
+          "target": "github.com/dhanesh/homebrew-tap (existing shared tap with Casks/)",
+          "action": "Use the owner's existing shared tap (decision 2026-12-02). goreleaser will populate Casks/phronesis.rb on first release.",
+          "status": "completed",
           "auto_wireable": false,
           "blocking": true,
           "blocking_scope": "before-first-release",
@@ -1060,9 +1060,9 @@
         },
         {
           "id": "INT-D3",
-          "source": ".github/workflows/release.yml (HOMEBREW_TAP_TOKEN env)",
+          "source": ".github/workflows/release.yml (HOMEBREW_TAP_DEPLOY_KEY env)",
           "target": "github.com/dhanesh/phronesis \u2192 Settings \u2192 Secrets",
-          "action": "Create fine-scoped deploy token on homebrew-phronesis, add as `HOMEBREW_TAP_TOKEN` Actions secret on phronesis repo.",
+          "action": "Add a write-enabled SSH deploy key on dhanesh/homebrew-tap; add its private half as the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret on the phronesis repo.",
           "status": "pending",
           "auto_wireable": false,
           "blocking": true,
@@ -1139,9 +1139,9 @@
         "consequence": "Consumers may pin; retagging breaks lockfiles. Move forward only (v0.1.1+)."
       },
       {
-        "step": "Create public homebrew-phronesis tap repo",
+        "step": "Publish into the shared homebrew-tap repo",
         "reversibility": "REVERSIBLE_WITH_COST",
-        "consequence": "Once documented, renaming breaks `brew tap` commands. Can deprecate."
+        "consequence": "Once documented, moving the cask breaks `brew install dhanesh/tap/phronesis`. Can deprecate."
       },
       {
         "step": "Push first Docker image to ghcr.io/dhanesh/phronesis:v0.1.0",
