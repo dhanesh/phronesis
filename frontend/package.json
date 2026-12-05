@@ -14,7 +14,7 @@
     "@codemirror/language": "^6.11.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.2",
-    "@lezer/highlight": "^1.2.1",
+    "@lezer/highlight": "^1.2.5",
     "svelte": "^5.59.2"
   },
   "devDependencies": {
