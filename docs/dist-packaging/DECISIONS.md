@@ -227,6 +227,35 @@ yet, so no user migration is needed.
 - Formula-only features are gone: no `test do` block, no versioned
   `phronesis@x.y` (versioned casks are GoReleaser Pro).
 
+## ADR-10: semantic-release picks the version (2026-12-14)
+
+**Decision.** `.github/workflows/semantic-release.yml` runs after each
+green `ci` run on a push to `main`. semantic-release
+(`@semantic-release/commit-analyzer` only) reads the Conventional Commits
+since the last tag and pushes the next `vX.Y.Z` tag with the built-in
+`GITHUB_TOKEN`. Its `publish` job then calls `release.yml` through
+`workflow_call` with that tag.
+
+**Why.** Owner request: "use semantic release for the versioning". The
+tag-only shape needs no PAT (S3) and no commit back to `main`: the version
+lives in the tag and reaches the binary through ldflags, and GoReleaser
+already writes the release notes. Jev ranked it over copying mockstar's
+PAT + CHANGELOG setup (2.28 vs 0.21) and over a non-JS tool (0.20); its
+own confidence was low (0.27), so it is provisional.
+
+**Consequences.**
+- B2 / RT-13 still hold: a `vX.Y.Z` tag is the only thing that releases,
+  and it is the version. semantic-release is what cuts the tag.
+- A tag pushed with `GITHUB_TOKEN` does not trigger other workflows, so
+  publishing goes through `workflow_call`; `release.yml` resolves the tag
+  from `inputs.tag` or the pushed ref (`RELEASE_TAG`). Hand-pushed tags
+  still work.
+- Releases wait for `ci` (B2's "only CI-green commits"), and the run skips
+  if `main` moved past the tested commit; the newer commit's run releases.
+- Commit messages on `main` must follow Conventional Commits, or changes
+  ship only with the next `fix:`/`feat:`.
+- `v0.1.0` (tagged by hand on 2026-12-14) is the starting point.
+
 ## Open items for m5 / m6
 
 - Measure first 10 releases' wall-clock — establish O5 baseline.
@@ -234,6 +263,3 @@ yet, so no user migration is needed.
   buildTime matches `git log -1 --format=%cI <tag>`.
 - First Homebrew cask emission — run `brew audit --cask --strict --new`
   manually as well as the CI hook (belt-and-suspenders).
-- Add a write-enabled deploy key on `dhanesh/homebrew-tap` and its
-  private half as the `HOMEBREW_TAP_DEPLOY_KEY` secret before the first
-  `v*.*.*` tag. Without it, releases skip Homebrew.

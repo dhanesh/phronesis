@@ -116,3 +116,18 @@ resume or context compaction.
   `HOMEBREW_TAP_DEPLOY_KEY` secret, replacing the planned
   `HOMEBREW_TAP_TOKEN`. A separate deploy key for phronesis (not a copy of
   mockstar's) keeps each publisher revocable on its own.
+- **semantic-release picks the version (user, 2026-12-14).** "use semantic
+  release for the versioning". After `ci` passes on `main`, semantic-release
+  reads the Conventional Commits and pushes the next `vX.Y.Z` tag with the
+  built-in token, then calls `release.yml` (ADR-10). Tag-only: no PAT, no
+  CHANGELOG commit. Jev 2.28 vs 0.21 (mockstar copy) and 0.20 (non-JS
+  tool), confidence 0.27: provisional. Undo: delete
+  `.github/workflows/semantic-release.yml` and `.releaserc.json`; hand
+  tags still trigger `release.yml`.
+- **v0.1.0 release failed; move forward to v0.1.1 (2026-12-14).** The owner
+  asked to tag v0.1.0. GoReleaser's `gomod.proxy` built from the module
+  proxy's copy of the tag, which lacks the generated frontend, so nothing
+  was published. The tag stays: v0.1.0 is already in the Go checksum
+  database, so retagging it would break `go` users, and B2 says move
+  forward only. The `fix:` commit removing `gomod.proxy` makes
+  semantic-release cut v0.1.1.

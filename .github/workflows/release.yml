@@ -1,8 +1,10 @@
 # phronesis release pipeline.
 #
-# Trigger: SemVer tag push `v*.*.*` — no manual dispatch, no
-# rolling-main builds. The tag IS the version string embedded in the
-# binary. (RT-13 + B2.)
+# Trigger: SemVer tag `v*.*.*` — no manual dispatch, no rolling-main
+# builds. The tag IS the version string embedded in the binary.
+# (RT-13 + B2.) Normally semantic-release.yml cuts the tag and calls this
+# workflow (workflow_call, input `tag`); a hand-pushed tag triggers it
+# through push:tags. RELEASE_TAG below resolves either way.
 #
 # Pipeline shape (TN2-informed):
 #   1. smoke       — matrix of 4 native runners, each builds + smokes its
@@ -27,11 +29,21 @@ on:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
       - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag to release (vX.Y.Z), already pushed"
+        required: true
+        type: string
 
 permissions:
   contents: write      # create GH Release + upload assets
   packages: write      # push to ghcr.io
   id-token: write      # OIDC for future cosign keyless (S1 v2 path, RT-14)
+
+env:
+  # The tag being released: the workflow_call input, else the pushed tag.
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   # Stage 1: per-platform smoke test (RT-1 + RT-11 + O2 + O4).
@@ -53,6 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0   # goreleaser needs full history for changelog
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -78,9 +91,9 @@ jobs:
       - name: build production binary (tags=prod, deterministic)
         # RT-2 + TN1: SOURCE_DATE_EPOCH from git commit time.
         run: |
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "${GITHUB_REF_NAME}")
+          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct "${RELEASE_TAG}")
           export SOURCE_DATE_EPOCH
-          VERSION="${GITHUB_REF_NAME}"
+          VERSION="${RELEASE_TAG}"
           COMMIT="$(git rev-parse HEAD)"
           BUILD_TIME="$(git log -1 --format=%cI "${VERSION}")"
           go build -trimpath -tags=prod \
@@ -91,8 +104,8 @@ jobs:
         run: |
           ./phronesis --version
           # Sanity: output must contain the tag we built.
-          ./phronesis --version | grep -q "${GITHUB_REF_NAME}" || {
-            echo "error: --version did not include tag ${GITHUB_REF_NAME}" >&2
+          ./phronesis --version | grep -q "${RELEASE_TAG}" || {
+            echo "error: --version did not include tag ${RELEASE_TAG}" >&2
             exit 1
           }
 
@@ -100,9 +113,9 @@ jobs:
   # Depends on all smoke jobs passing (per-platform atomicity via O4
   # inside this gate; cross-platform independence via GH Actions's
   # job-level isolation).
-  # B2 (release gate): release.yml triggers on tag pushes only. By convention,
-  # only tag commits that have already passed ci.yml (including e2e shards).
-  # Cross-workflow `needs` is not supported by GHA — gate enforced by tagging discipline.
+  # B2 (release gate): only commits that passed ci.yml (including e2e shards)
+  # are released. semantic-release.yml enforces it by running on ci's
+  # workflow_run; a hand-pushed tag relies on tagging discipline.
   release:
     needs: [smoke]
     runs-on: ubuntu-24.04
@@ -110,6 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_TAG }}
           fetch-depth: 0
 
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
@@ -169,6 +183,7 @@ jobs:
           args: release --clean ${{ steps.skip.outputs.flags }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ env.RELEASE_TAG }}
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
 
   # Stage 3: mirror-channel audit. Non-blocking for GH Release; if

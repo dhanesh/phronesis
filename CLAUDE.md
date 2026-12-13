@@ -118,6 +118,11 @@ This file describes the current project stack and implementation boundaries for 
   invocations. The Makefile wraps them with the right flags (deterministic
   ldflags, `-tags=prod`, frontend staging). Raw `go test ./...` and
   `cd frontend && npm run build` still work as a fallback.
+- Commit messages on `main` follow Conventional Commits: they set the
+  release version. After `ci` passes on `main`, semantic-release tags the
+  next version (`fix:` patch, `feat:` minor, `BREAKING CHANGE` major;
+  `build:`/`chore:`/`ci:`/`docs:`/`test:` no release) and `release.yml`
+  publishes it (`docs/dist-packaging/DECISIONS.md` ADR-10).
 - Run `make security` before publishing (gitleaks, semgrep, govulncheck,
   trivy, SonarQube; same script as the CI `security` workflow). Suppress
   only verified false positives, narrowly and with a reason
