@@ -35,6 +35,10 @@ on:
         description: "Tag to release (vX.Y.Z), already pushed"
         required: true
         type: string
+    secrets:
+      HOMEBREW_TAP_DEPLOY_KEY:
+        description: "SSH key for dhanesh/homebrew-tap; unset skips Homebrew"
+        required: false
 
 permissions:
   contents: write      # create GH Release + upload assets

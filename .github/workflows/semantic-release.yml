@@ -75,4 +75,7 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
-    secrets: inherit
+    # Pass only what release.yml needs, not `secrets: inherit` (semgrep
+    # secrets-inherit). GITHUB_TOKEN is always available to the callee.
+    secrets:
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
