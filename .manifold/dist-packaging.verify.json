@@ -311,7 +311,7 @@
           "id": "E26",
           "type": "manual_review",
           "path": "docs/dist-packaging/DECISIONS.md",
-          "reason": "RT-14 OIDC plan needs HOMEBREW_TAP_DEPLOY_KEY provisioning (deploy key on the shared dhanesh/homebrew-tap) before first release",
+          "reason": "RT-14 OIDC plan: HOMEBREW_TAP_DEPLOY_KEY provisioned 2026-12-14 (write deploy key on the shared dhanesh/homebrew-tap)",
           "rt": "RT-14"
         }
       ]
@@ -514,8 +514,8 @@
       {
         "id": "G6",
         "constraint": "RT-14",
-        "severity": "blocking-before-first-release",
-        "issue": "HOMEBREW_TAP_DEPLOY_KEY secret not yet provisioned (tap: existing shared dhanesh/homebrew-tap).",
+        "severity": "resolved",
+        "issue": "Resolved 2026-12-14: HOMEBREW_TAP_DEPLOY_KEY secret set on phronesis; write deploy key \"phronesis release workflow\" added on dhanesh/homebrew-tap.",
         "action": "Before pushing `v0.1.0` tag: (1) generate an SSH key pair, (2) add the public half as a write-enabled deploy key on github.com/dhanesh/homebrew-tap, (3) add the private half as the HOMEBREW_TAP_DEPLOY_KEY secret on the phronesis repo."
       }
     ],
