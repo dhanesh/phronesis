@@ -86,7 +86,7 @@ server-rendered HTML), see [`docs/markdown-dialect.md`](docs/markdown-dialect.md
 
 ### Prerequisites
 
-- Go `1.26` (see `go.mod`; builds use the pinned `toolchain go1.26.11`)
+- Go `1.26` (see `go.mod`; builds use the pinned `toolchain go1.26.12`)
 - Node.js `22.x`
 - npm `10.x`
 - `goreleaser` (only for local releases; `brew install goreleaser`). CI uses

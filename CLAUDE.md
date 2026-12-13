@@ -11,7 +11,7 @@ This file describes the current project stack and implementation boundaries for 
 ### Backend
 
 - Language: Go
-- Go version: `1.26` floor, `toolchain go1.26.11` pinned (go.mod)
+- Go version: `1.26` floor, `toolchain go1.26.12` pinned (go.mod)
 - Module path: `github.com/dhanesh/phronesis`
 - HTTP server: standard library `net/http`
 - Auth: cookie session auth in `internal/auth`; OIDC in `internal/auth/oidc`

@@ -131,3 +131,8 @@ resume or context compaction.
   database, so retagging it would break `go` users, and B2 says move
   forward only. The `fix:` commit removing `gomod.proxy` makes
   semantic-release cut v0.1.1.
+- **Toolchain go1.26.12 (2026-12-14).** govulncheck on `main` started
+  failing on newly published `net/http` vulnerabilities (incl.
+  GO-2026-7037) fixed in go1.26.12. Same rule as the go1.26.11 call: the
+  smallest patch that clears reachable stdlib CVEs. Folded into PR #57 so
+  v0.1.1 ships patched.
