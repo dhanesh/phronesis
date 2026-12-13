@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json.schemastore.org/semantic-release.json",
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": ["@semantic-release/commit-analyzer"]
+}

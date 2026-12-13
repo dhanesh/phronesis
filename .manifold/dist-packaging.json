@@ -1063,7 +1063,7 @@
           "source": ".github/workflows/release.yml (HOMEBREW_TAP_DEPLOY_KEY env)",
           "target": "github.com/dhanesh/phronesis \u2192 Settings \u2192 Secrets",
           "action": "Add a write-enabled SSH deploy key on dhanesh/homebrew-tap; add its private half as the `HOMEBREW_TAP_DEPLOY_KEY` Actions secret on the phronesis repo.",
-          "status": "pending",
+          "status": "completed",
           "auto_wireable": false,
           "blocking": true,
           "blocking_scope": "before-first-release",
