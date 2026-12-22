@@ -15,10 +15,29 @@ make lint                    # go vet + staticcheck (staticcheck pinned via go.m
 make build                   # -> ./phronesis with -tags=prod
 ./phronesis --version        # -> phronesis version=... commit=... buildTime=... go=go1.24.5
 
-# All-channel release (tag-driven; do this in CI, not locally)
-git tag v0.1.0 && git push --tags
-# → triggers .github/workflows/release.yml
+# All-channel release: automatic. Merge Conventional Commits to main;
+# after ci passes, semantic-release picks the next version and tags it
+# (fix: -> patch, feat: -> minor, BREAKING CHANGE -> major), then
+# .github/workflows/release.yml publishes every channel.
+# Manual fallback (rarely needed): git tag vX.Y.Z && git push origin vX.Y.Z
 ```
+
+### Versioning (semantic-release)
+
+`.github/workflows/semantic-release.yml` runs after every green `ci` run
+on a push to `main`. It reads the commit messages since the last `vX.Y.Z`
+tag and pushes the next tag only; it commits nothing back to `main`.
+
+| Commit type | Release |
+|-------------|---------|
+| `fix:` / `perf:` | patch (`v0.1.0` -> `v0.1.1`) |
+| `feat:` | minor (`v0.1.0` -> `v0.2.0`) |
+| `BREAKING CHANGE:` footer or `feat!:` | major (`v0.x` -> `v1.0.0`) |
+| `build:`, `chore:`, `ci:`, `docs:`, `refactor:`, `style:`, `test:`, merge commits | none |
+
+Dependabot's `build(deps):` commits never cut a release on their own.
+Note that semantic-release does not special-case `0.x`: a breaking change
+goes straight to `v1.0.0`.
 
 ## Makefile surface (7 targets)
 

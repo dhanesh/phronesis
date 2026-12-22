@@ -46,8 +46,11 @@ Deleting it is possible but subtly confusing for watchers.
 **Steps.**
 1. Read the goreleaser log: is it a config error (bad template, schema
    mismatch) or a dependency error (ghcr login, tap deploy key revoked)?
-2. Config error: fix, delete the tag (`git push :refs/tags/vX.Y.Z`),
-   retag.
+2. Config error: fix it in a `fix:` commit and merge. semantic-release
+   cuts the next patch tag and the release runs again. Leave the failed
+   tag in place: deleting it makes semantic-release re-issue the same
+   version. To re-run one tag by hand instead, re-run the failed
+   workflow run in the Actions UI.
 3. Dependency error: rotate the affected credential
    (`HOMEBREW_TAP_DEPLOY_KEY`) or wait for upstream (`ghcr.io` 5xx) and
    re-run the job.

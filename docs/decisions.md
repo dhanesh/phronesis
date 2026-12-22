@@ -116,3 +116,32 @@ resume or context compaction.
   `HOMEBREW_TAP_DEPLOY_KEY` secret, replacing the planned
   `HOMEBREW_TAP_TOKEN`. A separate deploy key for phronesis (not a copy of
   mockstar's) keeps each publisher revocable on its own.
+- **semantic-release picks the version (user, 2026-12-14).** "use semantic
+  release for the versioning". After `ci` passes on `main`, semantic-release
+  reads the Conventional Commits and pushes the next `vX.Y.Z` tag with the
+  built-in token, then calls `release.yml` (ADR-10). Tag-only: no PAT, no
+  CHANGELOG commit. Jev 2.28 vs 0.21 (mockstar copy) and 0.20 (non-JS
+  tool), confidence 0.27: provisional. Undo: delete
+  `.github/workflows/semantic-release.yml` and `.releaserc.json`; hand
+  tags still trigger `release.yml`.
+- **v0.1.0 release failed; move forward to v0.1.1 (2026-12-14).** The owner
+  asked to tag v0.1.0. GoReleaser's `gomod.proxy` built from the module
+  proxy's copy of the tag, which lacks the generated frontend, so nothing
+  was published. The tag stays: v0.1.0 is already in the Go checksum
+  database, so retagging it would break `go` users, and B2 says move
+  forward only. The `fix:` commit removing `gomod.proxy` makes
+  semantic-release cut v0.1.1.
+- **Toolchain go1.26.12 (2026-12-14).** govulncheck on `main` started
+  failing on newly published `net/http` vulnerabilities (incl.
+  GO-2026-7037) fixed in go1.26.12. Same rule as the go1.26.11 call: the
+  smallest patch that clears reachable stdlib CVEs. Folded into PR #57 so
+  v0.1.1 ships patched.
+- **Merge order and flaky tests (user: "your call", 2026-12-22).** Merge
+  #57 first: it carries the go1.26.12 toolchain that every open
+  Dependabot PR needs to pass `security`, and its merge should cut
+  v0.1.1. Dependabot PRs rebase after it. The two timing tests that
+  failed `test (darwin-amd64)` on #57 are made deterministic in #64
+  (`test:` type, no release): the audit tests flush by closing the
+  drainer instead of sleeping 40ms, and the cache fast-path test keeps
+  the best of 5 trials with a 1s budget under `-race`. Undo: revert
+  #64; the order is advice only, since merging stays with the user.

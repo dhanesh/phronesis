@@ -1,0 +1,81 @@
+name: semantic-release
+
+# Automated versioning (decision 2026-12-14, docs/decisions.md). After
+# `ci` passes on a push to main (B2: only CI-green commits are released),
+# semantic-release reads the Conventional Commit history since
+# the last vX.Y.Z tag, decides the next SemVer (fix -> patch, feat -> minor,
+# BREAKING CHANGE -> major; build/chore/docs/ci/test -> no release) and
+# pushes ONLY the tag. Nothing is committed back to main: the version lives
+# in the tag and reaches the binary through ldflags, and GoReleaser writes
+# the GitHub Release notes, so no CHANGELOG.md or version file exists.
+#
+# The tag is pushed with the built-in GITHUB_TOKEN (no PAT, S3). A tag
+# pushed by GITHUB_TOKEN does not trigger other workflows, so the `publish`
+# job calls release.yml directly (workflow_call) with the new tag.
+# Hand-pushed tags still trigger release.yml through its push:tags trigger.
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+# Workflow-level permissions cap the called release.yml's jobs.
+permissions:
+  contents: write   # push the tag; release.yml creates the GitHub Release
+  packages: write   # release.yml: ghcr.io push
+  id-token: write   # release.yml: OIDC (future cosign keyless)
+
+concurrency:
+  group: semantic-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    # Only a green ci run from a push to main.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      published: ${{ steps.semrel.outputs.new_release_published }}
+      tag: ${{ steps.semrel.outputs.new_release_git_tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0   # full history + tags for commit analysis
+
+      # Release only the commit CI tested. If main has moved on, the newer
+      # commit's own ci run will trigger this workflow again.
+      - name: main still at the CI-tested commit?
+        id: head
+        env:
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$TESTED" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main moved past $TESTED; the newer commit's ci run will release."
+          fi
+
+      - name: semantic-release (tag only)
+        id: semrel
+        if: steps.head.outputs.ok == 'true'
+        uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
+        with:
+          semantic_version: 24.2.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    needs: version
+    if: needs.version.outputs.published == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+    # Pass only what release.yml needs, not `secrets: inherit` (semgrep
+    # secrets-inherit). GITHUB_TOKEN is always available to the callee.
+    secrets:
+      HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}

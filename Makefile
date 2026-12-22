@@ -22,7 +22,7 @@
 #        goreleaser/goreleaser-action. Released tool; not carried in go.mod.
 #      Never `go install <url>@latest` (unpinned).
 #      Module's Go floor: 1.26.0 (1.24.5 -> 1.25 for modernc.org/sqlite v1.50;
-#      -> 1.26 for golang.org/x/crypto v0.59). The `toolchain go1.26.11` line
+#      -> 1.26 for golang.org/x/crypto v0.59). The `toolchain go1.26.12` line
 #      pins the patched compiler/stdlib (govulncheck). go.mod is the source of truth.
 #   3. Production builds go through `build` which sets `-tags=prod`. Never
 #      bypass — a binary without the tag emits a startup warning (RT-9).

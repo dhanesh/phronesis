@@ -489,7 +489,7 @@ GitHub Actions workflow pins: `macos-14` (darwin-arm64), `macos-13` (darwin-amd6
 
 ### RT-13: Release workflow triggers only on `v[MAJOR].[MINOR].[PATCH]` tag pushes
 
-GH Actions workflow filter: `on: push: tags: ['v*.*.*']`. No rolling-main, no manual trigger, no date-based. The tag is the version.
+GH Actions workflow filter: `on: push: tags: ['v*.*.*']`, plus `workflow_call` with the tag, used by semantic-release (ADR-10, 2026-12-14): it cuts the tag from the Conventional Commits after `ci` passes on `main`, then calls `release.yml`. No rolling-main builds, no manual dispatch, no date-based. The tag is the version.
 
 **Maps to:** B2.
 **Gap:** No workflow.
