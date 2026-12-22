@@ -61,10 +61,20 @@ func newAuditMiddlewareTestServer(t *testing.T) (*Server, *memSink) {
 	return &Server{store: store, auditSink: sink, auditDrainer: drainer}, sink
 }
 
-// flushDrainer waits long enough for the drainer's tick interval
-// (10ms in test fixture) plus jitter so events are written through
-// to the sink before assertions run.
-func flushDrainer() { time.Sleep(40 * time.Millisecond) }
+// flushDrainer closes the server's drainer, which drains every queued
+// event into the sink and waits for the drain goroutine to exit.
+// Events are enqueued synchronously on the request path, so once
+// ServeHTTP has returned this is a deterministic flush: no sleep that
+// a slow runner can outlast. Close is idempotent, so the t.Cleanup
+// Close in newAuditMiddlewareTestServer stays harmless.
+func flushDrainer(t *testing.T, s *Server) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.auditDrainer.Close(ctx); err != nil {
+		t.Fatalf("drainer close: %v", err)
+	}
+}
 
 // authenticatedReq returns an *http.Request whose context already
 // carries a Principal — simulating attachPrincipal having run.
@@ -91,7 +101,7 @@ func TestAuditMiddlewareEmitsDefaultEventWhenHandlerDoesNot(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	s.auditMiddleware(noopHandler).ServeHTTP(w, authenticatedReq(http.MethodGet, "/api/pages/foo"))
-	flushDrainer()
+	flushDrainer(t, s)
 
 	events := sink.snapshot()
 	if len(events) != 1 {
@@ -125,7 +135,7 @@ func TestAuditMiddlewareSkipsWhenHandlerAuditedExplicitly(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	s.auditMiddleware(semantic).ServeHTTP(w, authenticatedReq(http.MethodPost, "/api/admin/workspaces"))
-	flushDrainer()
+	flushDrainer(t, s)
 
 	events := sink.snapshot()
 	if len(events) != 1 {
@@ -149,7 +159,7 @@ func TestAuditMiddlewareDoesNotEmitForUnauthenticatedRequests(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 	w := httptest.NewRecorder()
 	s.auditMiddleware(noopHandler).ServeHTTP(w, r)
-	flushDrainer()
+	flushDrainer(t, s)
 
 	if events := sink.snapshot(); len(events) != 0 {
 		t.Fatalf("expected 0 events for unauthenticated request, got %d: %+v", len(events), events)
@@ -175,7 +185,7 @@ func TestAuditMiddlewareEmitsForServiceAccountPrincipal(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	s.auditMiddleware(noopHandler).ServeHTTP(w, r)
-	flushDrainer()
+	flushDrainer(t, s)
 
 	events := sink.snapshot()
 	if len(events) != 1 {
@@ -205,7 +215,7 @@ func TestAuditMiddlewareEmitsAfterPanicRecovery(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	chain.ServeHTTP(w, authenticatedReq(http.MethodPost, "/api/admin/users/1/suspend"))
-	flushDrainer()
+	flushDrainer(t, s)
 
 	if w.Code != http.StatusInternalServerError {
 		t.Fatalf("expected 500 from recover, got %d", w.Code)
