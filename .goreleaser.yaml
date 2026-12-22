@@ -185,7 +185,10 @@ release:
   github:
     owner: dhanesh
     name: phronesis
-  # Draft first so humans can eyeball the asset list + changelog before
-  # it goes public. CI will flip draft=false on clean smoke + audit.
-  draft: true
+  # Published directly, not as a draft. semantic-release picks the
+  # version (ADR-10) and the per-platform smoke gate runs before this
+  # job, so a draft only added a manual step that nothing flipped:
+  # v0.1.1 sat as a draft while the tap's cask already pointed at its
+  # (404ing) download URLs (2026-12-22).
+  draft: false
   prerelease: auto

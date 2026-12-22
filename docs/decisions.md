@@ -145,3 +145,19 @@ resume or context compaction.
   drainer instead of sleeping 40ms, and the cache fast-path test keeps
   the best of 5 trials with a 1s budget under `-race`. Undo: revert
   #64; the order is advice only, since merging stays with the user.
+- **Merging authorized (user: "merge in the recommended order",
+  2026-12-22).** Order run: #57 (14/14 green) then #64 rebased onto it
+  (#64 alone failed `security` on the go1.26.11 toolchain #57 fixes),
+  then the Dependabot PRs after `@dependabot rebase`.
+- **v0.1.1 published from draft; releases no longer drafts (2026-12-22).**
+  semantic-release tagged v0.1.1 and GoReleaser pushed the cask, but
+  `draft: true` left the release unpublished: nothing flipped it, so the
+  cask's URLs 404ed and `brew audit --new` failed on them (and on repo
+  "notability", a homebrew/cask-only check). I checked the asset list
+  and published the draft; `brew install --cask dhanesh/tap/phronesis`
+  then installed 0.1.1 (go1.26.12, commit 214c665) and served the
+  embedded UI. Fix: `draft: false` (the smoke gate runs before
+  GoReleaser; semantic-release already automates the decision) and
+  audit with `--online` instead of `--new` (S5/RT-10 amended). Undo:
+  set `draft: true` and add a step that runs
+  `gh release edit "$RELEASE_TAG" --draft=false` after the audit.

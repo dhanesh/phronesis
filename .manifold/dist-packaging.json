@@ -681,7 +681,7 @@
             "id": "E21",
             "type": "content_match",
             "path": ".github/workflows/release.yml",
-            "pattern": "brew audit --strict --new",
+            "pattern": "brew audit --cask --strict --online",
             "status": "VERIFIED"
           }
         ]

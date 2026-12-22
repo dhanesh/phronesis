@@ -14,7 +14,7 @@
 #                    ubuntu-24.04 (needs docker buildx + all artifacts).
 #                    This is the ATOMIC root: if this step fails, the
 #                    release is considered failed (RT-3 / TN2).
-#   3. audit-brew  — runs `brew audit --strict --new` on the emitted
+#   3. audit-brew  — runs `brew audit --cask --strict --online` on the emitted
 #                    formula. Non-blocking for the GH Release (mirror
 #                    channel), but alerts on failure (S5 / RT-10).
 #
@@ -236,8 +236,11 @@ jobs:
 
       # brew audit refuses casks from untrusted taps (brew install trusts a
       # tap-qualified cask by itself; audit does not).
-      - name: brew audit --cask --strict --new
+      # --online checks the download URLs and hashes. Not --new: that adds
+      # homebrew/cask submission checks (repo "notability") that a
+      # personal tap can never pass.
+      - name: brew audit --cask --strict --online
         if: steps.gate.outputs.ready == 'true'
         run: |
           brew trust local/phronesis
-          brew audit --cask --strict --new local/phronesis/phronesis
+          brew audit --cask --strict --online local/phronesis/phronesis

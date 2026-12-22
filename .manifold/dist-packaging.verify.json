@@ -192,7 +192,7 @@
         "docs": true,
         "ops": true,
         "status": "SATISFIED",
-        "note": "The brew audit --strict --new step IS the test; it runs non-blocking (continue-on-error: true) so a failure alerts rather than blocks the GH Release per TN2."
+        "note": "The brew audit --cask --strict --online step IS the test; it runs non-blocking (continue-on-error: true) so a failure alerts rather than blocks the GH Release per TN2."
       },
       {
         "constraint": "O1",

@@ -147,15 +147,15 @@ The GitHub Release stage publishes FIRST. Docker, Homebrew, and Linux package st
 > **Type:** boundary — the constraint is on release ORDERING, not on success guarantees for every channel.
 > **Quality:** 3 / 3 / 2 — orderedness is testable; "independence" at retry-envelope level is a design choice to verify by inspection.
 
-#### S5: Homebrew cask passes `brew audit --cask --strict --new` against current API
+#### S5: Homebrew cask passes `brew audit --cask --strict --online` against current API
 
-The cask in `homebrew-tap` must pass `brew audit --cask --strict --new` against the current stable Homebrew release in CI. Uses only non-deprecated DSL entries — specifically does not call `needs`, `conflicts_with formula:`, or any member flagged by `odeprecated` at the current Homebrew version. The audit runs in the `audit-brew` job after the cask is pushed; it is non-blocking for the GitHub Release (TN2).
+The cask in `homebrew-tap` must pass `brew audit --cask --strict --online` against the current stable Homebrew release in CI. (Amended 2026-12-22 from `--new`: `--new` adds homebrew/cask submission checks, such as repo notability, that a personal tap can never pass; `--online` keeps the download and hash checks.) Uses only non-deprecated DSL entries — specifically does not call `needs`, `conflicts_with formula:`, or any member flagged by `odeprecated` at the current Homebrew version. The audit runs in the `audit-brew` job after the cask is pushed; it is non-blocking for the GitHub Release (TN2).
 
 > **Rationale:** Pre-mortem #3B (external) — Homebrew changes formula API, a user's `brew install` starts failing. WebSearch surfaced that Homebrew 5.0.0 (Nov 2025) formally deprecated `Formula#needs` and `conflicts_with formula:` via the `odeprecated` mechanism, and introduced `compatibility_version` + `no_linkage` DSL. A formula using the old DSL will produce audit warnings now and hard failures in a later release. This constraint makes the audit the gate that catches Homebrew's deprecation cycle before users hit it.
 > **Source:** WebSearch amendment (iter-2) — brew.sh/2025/11/12/homebrew-5.0.0 + docs.brew.sh/Deprecating-Disabling-and-Removing.
 > **Type:** invariant — the audit is not optional for a published cask.
 > **Challenger:** technical-reality — we don't control Homebrew's deprecation schedule.
-> **Quality:** 3 / 3 / 3 — `brew audit --strict --new` is a binary pass/fail check.
+> **Quality:** 3 / 3 / 3 — `brew audit --cask --strict --online` is a binary pass/fail check.
 
 ---
 
@@ -463,7 +463,7 @@ Make surface stays at 7 targets. Channel selection is a runtime env var: `make r
 **Gap:** No `internal/webfs/` package; `go test ./...` currently works because nothing imports `//go:embed` of `frontend/dist` yet.
 **Resolved by:** TN7 (build-tag gated embed).
 
-### RT-10: Homebrew cask passes `brew audit --cask --strict --new` against v5.0+ API
+### RT-10: Homebrew cask passes `brew audit --cask --strict --online` against v5.0+ API
 
 CI job `audit-brew` runs `brew audit --cask` on the cask GoReleaser pushed to the tap (after the release job; non-blocking). Catches deprecated or invalid cask DSL as Homebrew evolves.
 
