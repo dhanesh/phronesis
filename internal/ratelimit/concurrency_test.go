@@ -148,7 +148,6 @@ func TestPerKeyConcurrencyMiddlewareEnforcesCap(t *testing.T) {
 	// Block the inner handler so we can observe the cap rejecting a
 	// 3rd in-flight request.
 	hold := make(chan struct{})
-	release := make(chan struct{})
 	var inFlight atomic.Int32
 
 	blocking := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -170,8 +169,10 @@ func TestPerKeyConcurrencyMiddlewareEnforcesCap(t *testing.T) {
 	// Two parallel acquires should pass.
 	rec1 := httptest.NewRecorder()
 	rec2 := httptest.NewRecorder()
-	go doReq(rec1)
-	go doReq(rec2)
+	var held sync.WaitGroup
+	held.Add(2)
+	go func() { defer held.Done(); doReq(rec1) }()
+	go func() { defer held.Done(); doReq(rec2) }()
 
 	// Wait until both are in-flight.
 	deadline := time.Now().Add(time.Second)
@@ -195,13 +196,11 @@ func TestPerKeyConcurrencyMiddlewareEnforcesCap(t *testing.T) {
 
 	// Release the held requests and confirm a subsequent request
 	// succeeds (Release frees a slot).
+	// Wait for both held requests to return: the middleware releases the
+	// semaphore slot after the handler exits, so the handler's own
+	// inFlight counter reaching 0 is not enough.
 	close(hold)
-	go func() { close(release) }()
-	<-release
-	deadline = time.Now().Add(time.Second)
-	for inFlight.Load() > 0 && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
-	}
+	held.Wait()
 
 	rec4 := httptest.NewRecorder()
 	hold = make(chan struct{})
@@ -218,8 +217,10 @@ func TestPerKeyConcurrencyMiddlewareOnDenyFires(t *testing.T) {
 	var seenKey, seenPath string
 	hold := make(chan struct{})
 	defer close(hold)
+	entered := make(chan struct{})
 
 	blocking := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered) // the slot is held from here until hold closes
 		<-hold
 	})
 	wrapped := PerKeyConcurrencyMiddleware(PerKeyConcurrencyConfig{
@@ -237,7 +238,11 @@ func TestPerKeyConcurrencyMiddlewareOnDenyFires(t *testing.T) {
 	}
 
 	go doReq() // hold a slot
-	time.Sleep(10 * time.Millisecond)
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("slot-holding request never reached the handler")
+	}
 	doReq() // synchronous — must be denied
 
 	if seenKey != "phr_oauth_x" {

@@ -1,14 +1,15 @@
 package journal
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 )
 
 // @constraint RT-7 RT-7.1 RT-12.3
@@ -215,21 +216,36 @@ func TestExistsDetection(t *testing.T) {
 	}
 }
 
-// Minimal sanity: journal file gets fsync'd — not directly observable without
-// syscall hooking, but we can at least confirm Append is synchronous (caller
-// waits for write+sync before returning). Deadline check proves no buffering.
+// Append is synchronous: when it returns, the entry is already in the file,
+// visible to an independent reader while the journal is still open. That
+// rules out user-space buffering. fsync itself is not observable without
+// syscall hooking; Append's own error path covers a failing Sync.
+//
+// This used to assert "100 Appends in < 1s", which proved nothing (a
+// buffered writer is faster) and failed on macOS CI runners where each
+// fsync can take ~10ms.
 func TestAppendIsSynchronous(t *testing.T) {
-	j, _ := Open(filepath.Join(t.TempDir(), "j.log"))
+	path := filepath.Join(t.TempDir(), "j.log")
+	j, err := Open(path)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
 	defer j.Close()
 
-	// 100 synchronous appends should complete in <1s on any reasonable disk.
-	start := time.Now()
-	for i := 0; i < 100; i++ {
-		if err := j.Append(context.Background(), Entry{ID: strconv.Itoa(i), Payload: []byte{byte(i)}}); err != nil {
+	for i := 0; i < 20; i++ {
+		id := "entry-" + strconv.Itoa(i)
+		if err := j.Append(context.Background(), Entry{ID: id, Payload: []byte{byte(i)}}); err != nil {
 			t.Fatalf("Append %d: %v", i, err)
 		}
-	}
-	if elapsed := time.Since(start); elapsed > 1*time.Second {
-		t.Errorf("100 synchronous Appends took %v; fsync may be misconfigured", elapsed)
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("ReadFile after Append %d: %v", i, err)
+		}
+		if got := bytes.Count(raw, []byte("\n")); got != i+1 {
+			t.Fatalf("after Append %d returned, file has %d lines; want %d (write not synchronous)", i, got, i+1)
+		}
+		if !bytes.Contains(raw, []byte(`"`+id+`"`)) {
+			t.Fatalf("after Append %d returned, file lacks entry %q", i, id)
+		}
 	}
 }

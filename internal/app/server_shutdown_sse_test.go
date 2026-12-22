@@ -95,8 +95,13 @@ func TestShutdownClosesActiveSSEConnectionPromptly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Shutdown error: %v (took %v)", err, elapsed)
 	}
-	if elapsed > 500*time.Millisecond {
-		t.Errorf("Shutdown took %v, expected <500ms — SSE handler likely did not respect server-shutdown signal", elapsed)
+	// Without the fix Shutdown blocks until the 2s deadline and returns
+	// an error (checked above). http.Server.Shutdown polls idle
+	// connections with backoff up to 500ms, so a tight bound here only
+	// measures runner load; 1.5s still separates "woke promptly" from
+	// "waited out the deadline".
+	if elapsed > 1500*time.Millisecond {
+		t.Errorf("Shutdown took %v, expected well under the 2s deadline; SSE handler likely did not respect server-shutdown signal", elapsed)
 	}
 
 	// Drain background goroutines to satisfy the test's cleanup invariants.

@@ -51,13 +51,27 @@ func TestDrainerEnqueueIsHotPath(t *testing.T) {
 	d := NewBufferedDrainer(sink, DrainerConfig{Capacity: 2000, Batch: 200, Interval: 10 * time.Millisecond})
 	defer d.Close(context.Background())
 
-	start := time.Now()
-	for i := 0; i < 1000; i++ {
-		d.Enqueue(Event{At: time.Now(), Action: "doc.view", PrincipalID: "u1"})
+	// Wall-clock budgets are noisy on shared CI runners: keep the best of
+	// a few trials (noise only adds time) and widen the budget under
+	// -race, which instruments every channel operation. A blocking
+	// Enqueue (the regression this guards) waits on the 10ms drain
+	// interval and blows either budget by orders of magnitude.
+	budget := 50 * time.Millisecond
+	if raceEnabled {
+		budget = 500 * time.Millisecond
 	}
-	elapsed := time.Since(start)
-	if elapsed > 50*time.Millisecond {
-		t.Errorf("Enqueue 1000 events took %v, expected <50ms (hot-path budget for T3)", elapsed)
+	best := time.Duration(1<<63 - 1)
+	for trial := 0; trial < 3 && best > budget; trial++ {
+		start := time.Now()
+		for i := 0; i < 1000; i++ {
+			d.Enqueue(Event{At: time.Now(), Action: "doc.view", PrincipalID: "u1"})
+		}
+		if elapsed := time.Since(start); elapsed < best {
+			best = elapsed
+		}
+	}
+	if best > budget {
+		t.Errorf("Enqueue 1000 events took %v at best; expected < %v (hot-path budget for T3, race=%v)", best, budget, raceEnabled)
 	}
 }
 
