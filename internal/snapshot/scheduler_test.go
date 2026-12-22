@@ -102,8 +102,12 @@ func TestSchedulerStartFiresThenStopsCleanly(t *testing.T) {
 	if err := s.Start(); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
-	// Wait long enough for ~2 ticks.
-	time.Sleep(130 * time.Millisecond)
+	// Wait for the first tick (50ms interval) rather than sleeping a fixed
+	// span: a starved CI runner may not schedule the loop in time.
+	deadline := time.Now().Add(5 * time.Second)
+	for src.calls.Load() < 1 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()

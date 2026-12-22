@@ -161,3 +161,16 @@ resume or context compaction.
   audit with `--online` instead of `--new` (S5/RT-10 amended). Undo:
   set `draft: true` and add a step that runs
   `gh release edit "$RELEASE_TAG" --draft=false` after the audit.
+- **De-flake the remaining tests (user: "de-flake any remaining flaky
+  tests", 2026-12-23).** Evidence, not guesses: Go `--- FAIL` lines from
+  every failed `ci` run (TestCacheGetIsFastPath and the audit middleware
+  tests, fixed in #64, plus TestAppendIsSynchronous), Playwright per-test
+  `flaky` outcomes from 67 report artifacts (page-rbac 4x, crdt 2x;
+  retries=2 hid them), and a scan for sleep-then-assert and wall-clock
+  bounds. One flake was a product bug: the client ignored the
+  subscribe-time SSE snapshot once the editor had content, so an edit
+  landing between page load and subscription never showed. Fixed as
+  `fix(editor)` (cuts a patch release) with a deterministic e2e test that
+  fails without it. flake-monitor had measured 0 specs on every run (no
+  `actions: read`, no results.json in the artifact, nested suites not
+  walked); all three fixed so the 5% alert can fire. Undo: revert the PR.

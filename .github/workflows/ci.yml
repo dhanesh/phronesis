@@ -192,7 +192,9 @@ jobs:
         # upload step's `path: playwright-report/` finds the merged report.
         env:
           PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/playwright-report
-          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/test-results/results.json
+          # Inside playwright-report/ so the uploaded artifact carries it:
+          # flake-monitor downloads that artifact and reads results.json.
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/playwright-report/results.json
         run: cd frontend && npx playwright merge-reports -c playwright.config.ts --reporter html,json ../all-blob-reports
       - name: upload merged HTML report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

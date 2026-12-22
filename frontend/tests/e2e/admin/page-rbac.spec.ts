@@ -45,8 +45,12 @@ const test = base.extend<{}, { rbacURL: string }>({
 async function openUsers(page: Page) {
   await expect(page.locator('.top-bar')).toBeVisible({ timeout: 10000 });
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+k' : 'Control+k');
-  await expect(page.getByPlaceholder(/type a page name|page name or command/i).first()).toBeVisible();
-  await page.keyboard.type('users');
+  const palette = page.getByPlaceholder(/type a page name|page name or command/i).first();
+  await expect(palette).toBeVisible();
+  // fill() targets the palette input itself. keyboard.type() goes to
+  // whatever has focus, and before the palette takes focus that was the
+  // editor: "users" got autosaved into the home page (flaky in CI).
+  await palette.fill('users');
   await page.getByText(/manage users/i).first().click();
   await expect(page.locator('[aria-label="Manage users"]')).toBeVisible();
 }
@@ -72,13 +76,22 @@ test('viewer is read-only until an admin promotes them; keys work on /api/pages'
   await expect(adminPage.locator('.cm-content')).toBeVisible();
   await openUsers(adminPage);
   const row = adminPage.getByTestId('users-row').filter({ hasText: 'rita' });
+  // Wait for the server to accept the role change, not just the <select>
+  // to show it: Rita reloading before the request lands stays a viewer.
+  const roleSaved = adminPage.waitForResponse(
+    (r) => /\/api\/admin\/users\/[^/]+\/role$/.test(new URL(r.url()).pathname) && r.request().method() !== 'GET',
+  );
   await row.getByTestId('users-role').selectOption('editor');
+  expect((await roleSaved).ok()).toBeTruthy();
   await expect(row.getByTestId('users-role')).toHaveValue('editor');
 
   // Rita reloads: editable, no banner, and an edit autosaves.
   await page.reload();
   await expect(page.getByTestId('readonly-banner')).toHaveCount(0);
   await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'true');
+  // Wait for loadPage to finish: it replaces the editor content, so keys
+  // typed before that are lost (CI saw "bac-edit" for " rbac-edit").
+  await expect(page.locator('.status-block')).toContainText(/Loaded home|New page home/);
   await page.locator('.cm-content').click();
   await page.keyboard.type(' rbac-edit');
   await expect.poll(async () => (await (await user.request.get('/api/pages/home')).json()).page.content, { timeout: 10_000 }).toContain('rbac-edit');

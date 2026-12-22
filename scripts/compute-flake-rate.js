@@ -26,21 +26,29 @@ let totalSpecs = 0;
 let totalFlakes = 0;
 const specFlakes = {};
 
+// Playwright nests suites: file -> describe -> describe. Specs live at
+// every level, so walk the whole tree (top-level-only missed every test
+// inside a test.describe block).
+function* allSpecs(suites) {
+  for (const suite of suites ?? []) {
+    yield* (suite.specs ?? []);
+    yield* allSpecs(suite.suites);
+  }
+}
+
 for (const run of runs) {
   const resultsPath = path.join(dataDir, run, 'results.json');
   if (!fs.existsSync(resultsPath)) continue;
   try {
     const report = JSON.parse(fs.readFileSync(resultsPath, 'utf8'));
-    for (const suite of (report.suites ?? [])) {
-      for (const spec of (suite.specs ?? [])) {
-        totalSpecs++;
-        const retried = spec.tests?.some(t =>
-          t.results?.some(r => r.retry > 0 && r.status === 'passed')
-        );
-        if (retried) {
-          totalFlakes++;
-          specFlakes[spec.title] = (specFlakes[spec.title] ?? 0) + 1;
-        }
+    for (const spec of allSpecs(report.suites)) {
+      totalSpecs++;
+      const retried = spec.tests?.some(t =>
+        t.results?.some(r => r.retry > 0 && r.status === 'passed')
+      );
+      if (retried) {
+        totalFlakes++;
+        specFlakes[spec.title] = (specFlakes[spec.title] ?? 0) + 1;
       }
     }
   } catch (err) {
