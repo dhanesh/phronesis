@@ -136,3 +136,12 @@ resume or context compaction.
   GO-2026-7037) fixed in go1.26.12. Same rule as the go1.26.11 call: the
   smallest patch that clears reachable stdlib CVEs. Folded into PR #57 so
   v0.1.1 ships patched.
+- **Merge order and flaky tests (user: "your call", 2026-12-22).** Merge
+  #57 first: it carries the go1.26.12 toolchain that every open
+  Dependabot PR needs to pass `security`, and its merge should cut
+  v0.1.1. Dependabot PRs rebase after it. The two timing tests that
+  failed `test (darwin-amd64)` on #57 are made deterministic in #64
+  (`test:` type, no release): the audit tests flush by closing the
+  drainer instead of sleeping 40ms, and the cache fast-path test keeps
+  the best of 5 trials with a 1s budget under `-race`. Undo: revert
+  #64; the order is advice only, since merging stays with the user.
