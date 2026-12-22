@@ -10,6 +10,10 @@ on:
 
 permissions:
   contents: read
+  # gh run list / gh run download need actions: read. Without it every
+  # download failed silently (2>/dev/null || true) and the job reported
+  # "0/0 specs" on every run.
+  actions: read
   issues: write
 
 jobs:

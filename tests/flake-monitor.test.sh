@@ -94,6 +94,21 @@ done
 # 2 flakes (run1/spec1 counts once), but spec1 appears in all 4 runs (40 total specs); only 1 actual flake = 2.50%
 run_case "2.50% flake — below 5% threshold" "$TMPDIR/case4" "2.50"
 
+# Case 5: nested suites (file -> describe -> specs), the shape of a real
+# merged Playwright report. 1 flake out of 4 specs = 25.00%.
+D5="$TMPDIR/case5/run1"
+make_results "$D5" '{
+  "suites": [{"title": "collab/crdt.spec.ts", "specs": [
+    {"title": "top-level", "tests": [{"results": [{"retry": 0, "status": "passed"}]}]}
+  ], "suites": [{"title": "CRDT collaborative editing", "specs": [
+    {"title": "nested-flaky", "tests": [{"results": [{"retry": 0, "status": "failed"}, {"retry": 1, "status": "passed"}]}]},
+    {"title": "nested-stable", "tests": [{"results": [{"retry": 0, "status": "passed"}]}]}
+  ], "suites": [{"title": "deeper", "specs": [
+    {"title": "deep-stable", "tests": [{"results": [{"retry": 0, "status": "passed"}]}]}
+  ]}]}]}]
+}'
+run_case "nested describe suites are counted — 1/4 = 25.00" "$TMPDIR/case5" "25.00"
+
 echo "========================"
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ] || exit 1
