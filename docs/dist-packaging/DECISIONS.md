@@ -261,5 +261,5 @@ own confidence was low (0.27), so it is provisional.
 - Measure first 10 releases' wall-clock — establish O5 baseline.
 - First `--version` smoke-output from a tagged release — confirm
   buildTime matches `git log -1 --format=%cI <tag>`.
-- First Homebrew cask emission — run `brew audit --cask --strict --new`
+- First Homebrew cask emission — run `brew audit --cask --strict --online`
   manually as well as the CI hook (belt-and-suspenders).
