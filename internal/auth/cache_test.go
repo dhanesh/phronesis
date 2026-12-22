@@ -130,21 +130,39 @@ func TestCacheInvalidateByUserDropsAllOfUserSKeys(t *testing.T) {
 // 100k Get calls complete in well under 100ms (i.e. ≤1µs each
 // average), so T4's 5ms cached-path budget has 4-orders-of-magnitude
 // of headroom for application code on top of the cache lookup.
+//
+// Wall-clock timing on shared CI runners is noisy, so the test keeps
+// the fastest of several trials (noise only ever adds time) and
+// widens the budget 10x under -race, which instruments every memory
+// access. A real regression (I/O or O(n) work on the hit path) is
+// still orders of magnitude over either budget.
 func TestCacheGetIsFastPath(t *testing.T) {
 	c := NewCache(time.Hour)
 	p := samplePrincipal()
 	c.Put(p.ID, p)
 
-	start := time.Now()
-	for i := 0; i < 100_000; i++ {
-		if _, ok := c.Get(p.ID); !ok {
-			t.Fatal("unexpected miss")
+	budget := 100 * time.Millisecond
+	if raceEnabled {
+		budget = time.Second
+	}
+
+	const trials = 5
+	best := time.Duration(1<<63 - 1)
+	for trial := 0; trial < trials; trial++ {
+		start := time.Now()
+		for i := 0; i < 100_000; i++ {
+			if _, ok := c.Get(p.ID); !ok {
+				t.Fatal("unexpected miss")
+			}
+		}
+		if elapsed := time.Since(start); elapsed < best {
+			best = elapsed
+		}
+		if best <= budget {
+			return
 		}
 	}
-	elapsed := time.Since(start)
-	if elapsed > 100*time.Millisecond {
-		t.Errorf("100k Get took %v; expected < 100ms (1µs avg)", elapsed)
-	}
+	t.Errorf("100k Get took %v at best of %d trials; expected < %v (race=%v)", best, trials, budget, raceEnabled)
 }
 
 // @constraint RT-4 — Cache is safe for concurrent use; multiple
