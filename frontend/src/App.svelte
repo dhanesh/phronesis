@@ -310,10 +310,15 @@
 
   function connectStream() {
     source = new EventSource(`${pagePath(pageName)}/events`);
+    // The server sends a snapshot as soon as the stream subscribes. It can
+    // be newer than the page loadPage fetched (an edit can land between
+    // that GET and the subscription), so apply it like an update unless
+    // the user has unsaved local edits.
     source.addEventListener('snapshot', (event) => {
       const payload = JSON.parse(event.data);
+      const localDirty = draft !== page.content;
       page = payload.page;
-      if (!draft) {
+      if (!localDirty) {
         draft = page.content;
       }
     });

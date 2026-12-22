@@ -28,6 +28,41 @@ test.describe('CRDT collaborative editing', () => {
     await expect(page.locator('.cm-content')).toContainText('concurrent edit applied');
   });
 
+  // Deterministic version of the race that made the test above flaky: an
+  // edit lands after the page GET but before the SSE stream subscribes, so
+  // it only reaches the browser in the subscribe-time snapshot. The client
+  // used to ignore a snapshot once the editor had content.
+  test('an edit made before the live stream subscribes still reaches the editor', async ({ page }) => {
+    const name = 'crdt-snapshot-' + Date.now();
+    const init = await page.request.post(`/api/pages/${name}`, {
+      data: { content: 'base content', baseVersion: 0 },
+    });
+    expect(init.ok()).toBeTruthy();
+
+    // Hold the SSE request until the concurrent edit is stored.
+    let releaseStream!: () => void;
+    const streamHeld = new Promise<void>((resolve) => { releaseStream = resolve; });
+    // The client streams from /api/workspaces/<ws>/pages/<name>/events.
+    let streamRequests = 0;
+    await page.route(`**/pages/${name}/events`, async (route) => {
+      streamRequests++;
+      await streamHeld;
+      await route.continue();
+    });
+
+    await page.goto(`/w/${name}`);
+    await expect(page.locator('.cm-content')).toContainText('base content');
+
+    const concurrent = await page.request.post(`/api/pages/${name}`, {
+      data: { content: 'edited before subscribe', baseVersion: 1 },
+    });
+    expect(concurrent.ok()).toBeTruthy();
+    releaseStream();
+
+    await expect(page.locator('.cm-content')).toContainText('edited before subscribe');
+    expect(streamRequests).toBeGreaterThan(0); // the hold really applied
+  });
+
   test('editing a page via the UI and retrieving it via API returns consistent content', async ({ page }) => {
     const name = 'crdt-consistency-' + Date.now();
 
