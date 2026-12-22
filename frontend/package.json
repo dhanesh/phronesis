@@ -13,7 +13,7 @@
     "@codemirror/lang-markdown": "^6.5.3",
     "@codemirror/language": "^6.11.3",
     "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.43.2",
+    "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "svelte": "^5.59.2"
   },
