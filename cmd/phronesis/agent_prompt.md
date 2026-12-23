@@ -6,7 +6,7 @@ Read these docs first, and follow them where they differ from this prompt:
 - This setup guide: https://raw.githubusercontent.com/dhanesh/phronesis/{{DOCS_REF}}/docs/agent-setup.md
 - If phronesis is installed, `phronesis -help` lists every variable with its default.
 
-1. Install. Run `phronesis -version`. If the command is missing, install it with Homebrew (macOS or Linux): `brew install --cask dhanesh/tap/phronesis`. Without Homebrew, download the archive for this OS and CPU from https://github.com/dhanesh/phronesis/releases/latest and put the `phronesis` binary on PATH.
+1. Install. Run `phronesis -version`. It must report version 0.2.0 or newer (older builds lack the MCP sign-in discovery). If the command is missing, install it with Homebrew: `brew install --cask dhanesh/tap/phronesis`; if it is older, run `brew upgrade --cask phronesis`. Without Homebrew, download the archive for this OS and CPU from https://github.com/dhanesh/phronesis/releases/latest and put the `phronesis` binary on PATH.
 
 2. Pick a home. Ask me for a data directory; default to ~/phronesis. Create it. All data (pages, database, keys) goes there, so use absolute paths in step 4: the built-in defaults are relative to the current directory.
 
@@ -24,12 +24,12 @@ Read these docs first, and follow them where they differ from this prompt:
    PHRONESIS_OAUTH_KEY_PATH=<data dir>/oauth-key.pem
    The issuer must be the exact origin MCP clients use (same host and port as PHRONESIS_ADDR). Never print the password in chat; tell me which file holds it.
 
-5. Start it in the background and keep the log:
-   cd <data dir> && set -a && . ./phronesis.env && set +a && nohup phronesis > phronesis.log 2>&1 & echo $! > phronesis.pid
+5. Start it in the background and keep the log (works from any directory, in bash or zsh):
+   (cd <data dir> && set -a && . ./phronesis.env && set +a && exec nohup phronesis > phronesis.log 2>&1) & echo $! > <data dir>/phronesis.pid
    Wait until `phronesis -healthcheck http://127.0.0.1:<port>/api/health` exits 0 (up to 15 seconds). If it fails, read phronesis.log and fix the cause. "address already in use" means go back to step 3.
 
-6. Connect MCP. For Claude Code: `claude mcp add --transport http phronesis http://127.0.0.1:<port>/mcp` (for other MCP clients, add an HTTP server with that URL). Then ask me to authorize it: in Claude Code I run /mcp, pick phronesis and choose Authenticate. My browser opens phronesis; I sign in as admin with the password from phronesis.env and click Approve. Wait for me to confirm.
+6. Connect MCP. For Claude Code: `claude mcp add --scope user --transport http phronesis http://127.0.0.1:<port>/mcp` (user scope makes the wiki available in every project; for other MCP clients, add an HTTP server with that URL). Then ask me to authorize it: in Claude Code I run /mcp, pick phronesis and choose Authenticate. My browser opens phronesis; I sign in as admin with the password from phronesis.env and click Approve. If phronesis does not show up in /mcp, ask me to restart Claude Code first. Wait for me to confirm.
 
-7. Verify. Through the phronesis MCP tools: call list_pages, then write_page with name "welcome" and a short Markdown body, then read_page "welcome" and check the body came back. Ask me to open http://127.0.0.1:<port>/ and confirm I see the page.
+7. Verify. Through the phronesis MCP tools: call list_pages, then write_page with name "welcome" and a short Markdown body, then read_page "welcome" and check the body came back. If write_page says "role viewer cannot write pages", the client asked for read-only access: ask me to run /mcp, clear the phronesis authentication and authenticate again, approving write access. Ask me to open http://127.0.0.1:<port>/ and confirm I see the page.
 
 8. Report: the URL, the data directory, the file that holds the password, the log file, how to stop it (`kill $(cat <data dir>/phronesis.pid)`) and how to start it again (the command from step 5). Mention that sign-in sessions and MCP authorizations are kept in memory: after a restart I sign in again and re-run /mcp Authenticate.

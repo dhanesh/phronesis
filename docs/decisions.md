@@ -188,7 +188,12 @@ resume or context compaction.
   `docs/agent-setup.md` (a test keeps them identical); it points the agent
   at the README, admin guide and setup doc, pinned to the release tag.
   Found while verifying: `/.well-known/oauth-protected-resource` returned
-  the SPA's HTML and `/mcp` 401s had no `WWW-Authenticate`, so standard
-  MCP clients could not discover OAuth; added RFC 9728 metadata and the
-  header. Commit type `feat` (Jev: choice feat, 1.0), so the release is
+  the SPA's HTML and `/mcp` 401s had no `WWW-Authenticate`, so the
+  discovery the MCP spec requires was missing (Claude Code still showed
+  "Needs authentication" on the old binary, so it may fall back; not
+  proven either way). Added RFC 9728 metadata and the header, with
+  `scope="read write"`: a client that requests no scope gets a read-only
+  grant and every write_page fails (checked: no scope or `read` -> viewer,
+  `read write` or `write` -> editor). Consent still caps at the user's
+  role. Commit type `feat` (Jev: choice feat, 1.0), so the release is
   v0.2.0, not the v0.1.3 first mentioned. Undo: revert the PR.

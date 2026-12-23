@@ -21,7 +21,9 @@ func TestEnvVarsCoverEveryReadVariable(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			// envhelp.go is the registry itself; scanning it would make
+			// every listed name look "read" and hide stale entries.
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || filepath.Base(path) == "envhelp.go" {
 				return nil
 			}
 			b, err := os.ReadFile(path)
