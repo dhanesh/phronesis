@@ -1,7 +1,7 @@
 # cli-startup: Run the binary, read -help, open the printed URL
 
 - id: cli-startup
-- proven: no
+- proven: 84caf2ce030ef9a3c9bd94d18f91b5beeb8bd5cd
 - anchors: cmd/phronesis/main.go, cmd/phronesis/agent_prompt.md, internal/app/envhelp.go, internal/app/startup.go, internal/app/server.go:ServeReady, docs/agent-setup.md
 
 ## What it is

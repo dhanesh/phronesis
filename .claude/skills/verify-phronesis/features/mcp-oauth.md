@@ -1,7 +1,7 @@
 # mcp-oauth: Connect an MCP client with OAuth 2.1 + PKCE
 
 - id: mcp-oauth
-- proven: 696d2475b27c8d8dc0b2aaa689fdf4fac9a35b3b
+- proven: 84caf2ce030ef9a3c9bd94d18f91b5beeb8bd5cd
 - anchors: internal/app/handlers_oauth.go, internal/app/handlers_oauth_discovery.go, internal/mcp, frontend/src/App.svelte:safeNextPath, frontend/src/lib/OAuthConsent.svelte
 - constraints: user-mgmt-mcp:T1
 
