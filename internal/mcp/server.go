@@ -27,6 +27,13 @@ type Server struct {
 	Sessions *SessionStore
 	Tools    *Registry
 	MaxBytes int64 // body cap for /mcp; defaults to 1 MiB
+
+	// ResourceMetadataURL is the RFC 9728 protected-resource metadata
+	// URL. When set, an unauthenticated request gets
+	// `WWW-Authenticate: Bearer resource_metadata="<url>"` on its 401,
+	// which is how MCP clients (MCP authorization spec 2025-06-18)
+	// discover the authorization server and start the OAuth flow.
+	ResourceMetadataURL string
 }
 
 // NewServer constructs a Server with sane defaults. Cleanup of the
@@ -61,6 +68,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	p, err := principal.FromContext(r.Context())
 	if err != nil || !p.IsServiceAccount() {
+		if s.ResourceMetadataURL != "" {
+			w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+s.ResourceMetadataURL+`"`)
+		}
 		http.Error(w, "service-account principal required", http.StatusUnauthorized)
 		return
 	}

@@ -523,6 +523,7 @@ func NewServer(cfg Config) (*Server, error) {
 	var mcpServer *mcp.Server
 	if oauthSubstrate != nil {
 		mcpServer = mcp.NewServer()
+		mcpServer.ResourceMetadataURL = stripTrailingSlash(cfg.OAuthIssuer) + "/.well-known/oauth-protected-resource"
 		if err := mcpServer.Tools.Register(mcp.EchoTool()); err != nil {
 			return nil, fmt.Errorf("mcp: register echo tool: %w", err)
 		}
