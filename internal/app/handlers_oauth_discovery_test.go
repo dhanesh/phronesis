@@ -97,7 +97,7 @@ func TestMCPUnauthenticatedPointsAtProtectedResourceMetadata(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("/mcp without token: status = %d; want 401", rec.Code)
 	}
-	want := `Bearer resource_metadata="http://wiki.test/.well-known/oauth-protected-resource"`
+	want := `Bearer resource_metadata="http://wiki.test/.well-known/oauth-protected-resource", scope="read write"`
 	if got := rec.Header().Get("WWW-Authenticate"); got != want {
 		t.Fatalf("WWW-Authenticate = %q; want %q", got, want)
 	}

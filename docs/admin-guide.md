@@ -262,7 +262,7 @@ For Claude Code:
 1. Run `claude mcp add --transport http phronesis https://phronesis.your-domain.example/mcp`.
 2. In Claude Code, run `/mcp`, pick `phronesis` and choose Authenticate.
 3. The client calls `/mcp`, gets `401` with
-   `WWW-Authenticate: Bearer resource_metadata="<issuer>/.well-known/oauth-protected-resource"`,
+   `WWW-Authenticate: Bearer resource_metadata="<issuer>/.well-known/oauth-protected-resource", scope="read write"`,
    reads that RFC 9728 document to find the authorization server, and
    registers itself against `/oauth/register` (RFC 7591).
 4. Your browser opens the phronesis sign-in page if you are signed out,
