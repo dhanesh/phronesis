@@ -16,11 +16,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/dhanesh/phronesis/internal/audit"
@@ -523,6 +525,7 @@ func NewServer(cfg Config) (*Server, error) {
 	var mcpServer *mcp.Server
 	if oauthSubstrate != nil {
 		mcpServer = mcp.NewServer()
+		mcpServer.ResourceMetadataURL = stripTrailingSlash(cfg.OAuthIssuer) + "/.well-known/oauth-protected-resource"
 		if err := mcpServer.Tools.Register(mcp.EchoTool()); err != nil {
 			return nil, fmt.Errorf("mcp: register echo tool: %w", err)
 		}
@@ -803,16 +806,45 @@ func (s *Server) HTTP() *http.Server { return s.http }
 //	defer cancel()
 //	if err := server.Serve(ctx, 30*time.Second); err != nil { slog.Error("serve", slog.String("err", err.Error())); os.Exit(1) }
 func (s *Server) Serve(ctx context.Context, drainTimeout time.Duration) error {
+	return s.ServeReady(ctx, drainTimeout, nil)
+}
+
+// ServeReady is Serve with a hook: it binds the listen address first and
+// calls ready with the bound address before accepting connections, so the
+// caller announces "listening" (and the URL) only once the port is really
+// open. A bind failure returns before ready runs; a port already in use
+// gets a hint naming PHRONESIS_ADDR.
+func (s *Server) ServeReady(ctx context.Context, drainTimeout time.Duration, ready func(net.Addr)) error {
 	if drainTimeout <= 0 {
 		drainTimeout = 30 * time.Second
 	}
 
-	// Run ListenAndServe in a goroutine so we can select on it alongside ctx.
+	addr := s.http.Addr
+	if addr == "" {
+		addr = ":http" // net/http's ListenAndServe default
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		if errors.Is(err, syscall.EADDRINUSE) {
+			err = fmt.Errorf("%w: another program is using this port; pick a free one with PHRONESIS_ADDR, e.g. PHRONESIS_ADDR=127.0.0.1:8090", err)
+		}
+		// Still drain the audit buffer so any events that made it past
+		// the hot path during construction are persisted.
+		closeCtx, cancel := context.WithTimeout(context.Background(), drainTimeout)
+		defer cancel()
+		_ = s.Close(closeCtx)
+		return err
+	}
+	if ready != nil {
+		ready(ln.Addr())
+	}
+
+	// Serve in a goroutine so we can select on it alongside ctx.
 	// http.ErrServerClosed is the expected termination from Shutdown and is
 	// not surfaced as an error.
 	serverErr := make(chan error, 1)
 	go func() {
-		err := s.http.ListenAndServe()
+		err := s.http.Serve(ln)
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 			return
@@ -822,8 +854,7 @@ func (s *Server) Serve(ctx context.Context, drainTimeout time.Duration) error {
 
 	select {
 	case err := <-serverErr:
-		// ListenAndServe failed BEFORE any shutdown signal (port in use, etc).
-		// Still drain audit buffer so any events that made it past the hot
+		// Serve failed BEFORE any shutdown signal. Still drain audit buffer so any events that made it past the hot
 		// path are persisted.
 		closeCtx, cancel := context.WithTimeout(context.Background(), drainTimeout)
 		defer cancel()

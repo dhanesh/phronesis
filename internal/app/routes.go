@@ -115,6 +115,10 @@ func (s *Server) routes(authRateLimiter, keyRateLimiter *ratelimit.Limiter, keyC
 	mux.HandleFunc("/api/oauth/consent-info", s.withAuth(s.handleOAuthConsentInfo))
 	mux.HandleFunc("/.well-known/oauth-authorization-server", s.handleOAuthMetadata)
 	mux.HandleFunc("/.well-known/jwks.json", s.handleJWKS)
+	// RFC 9728: clients may append the resource path (/mcp) to the
+	// well-known name, so both spellings answer with the same document.
+	mux.HandleFunc("/.well-known/oauth-protected-resource", s.handleProtectedResourceMetadata)
+	mux.HandleFunc("/.well-known/oauth-protected-resource/mcp", s.handleProtectedResourceMetadata)
 
 	// user-mgmt-mcp Stage 3b: MCP HTTP transport. Mounted at /mcp
 	// behind its own isolated recover middleware (RT-11 / T6) — a

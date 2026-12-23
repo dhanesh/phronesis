@@ -27,6 +27,16 @@ type Server struct {
 	Sessions *SessionStore
 	Tools    *Registry
 	MaxBytes int64 // body cap for /mcp; defaults to 1 MiB
+
+	// ResourceMetadataURL is the RFC 9728 protected-resource metadata
+	// URL. When set, an unauthenticated request gets
+	// `WWW-Authenticate: Bearer resource_metadata="<url>", scope="read write"`
+	// on its 401, which is how MCP clients (MCP authorization spec)
+	// discover the authorization server and start the OAuth flow. The
+	// scope hint matters: a client that requests no scope gets a
+	// read-only grant and every write_page fails. Consent still caps the
+	// grant at the signing-in user's role.
+	ResourceMetadataURL string
 }
 
 // NewServer constructs a Server with sane defaults. Cleanup of the
@@ -61,6 +71,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	p, err := principal.FromContext(r.Context())
 	if err != nil || !p.IsServiceAccount() {
+		if s.ResourceMetadataURL != "" {
+			w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+s.ResourceMetadataURL+`", scope="read write"`)
+		}
 		http.Error(w, "service-account principal required", http.StatusUnauthorized)
 		return
 	}
