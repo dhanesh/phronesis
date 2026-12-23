@@ -240,26 +240,31 @@ the modulus hash so client JWKS caches see a new key id and re-fetch.
 Clients discover phronesis by fetching:
 
 ```
-GET <issuer>/.well-known/oauth-authorization-server
+GET <issuer>/.well-known/oauth-protected-resource       (RFC 9728; also at .../oauth-protected-resource/mcp)
+GET <issuer>/.well-known/oauth-authorization-server     (RFC 8414)
 ```
 
-This returns the standard RFC 8414 metadata document including
+The first names the MCP resource (`<issuer>/mcp`) and its authorization
+server (`<issuer>`). The second returns the standard RFC 8414 metadata document including
 `authorization_endpoint`, `token_endpoint`, `registration_endpoint`,
 `jwks_uri`, and the supported algs (`code` response type, `S256`
 PKCE method, `RS256` token signing).
 
 ### Configuring an MCP client (e.g. Claude Code)
 
-The end-user flow is intentionally minimal: paste the discovery URL
-into your MCP client's MCP-server configuration, complete the OAuth
-flow once in your browser, done.
+The MCP endpoint is `<issuer>/mcp`. Add it to your MCP client, complete
+the OAuth flow once in your browser, done. To have an agent do the whole
+local setup, use the prompt in [agent-setup.md](agent-setup.md)
+(`phronesis -agent-prompt`).
 
 For Claude Code:
 
-1. Open MCP server settings.
-2. Add a new server with the URL `https://phronesis.your-domain.example`.
-3. The client performs RFC 7591 dynamic client registration against
-   `/oauth/register` automatically.
+1. Run `claude mcp add --transport http phronesis https://phronesis.your-domain.example/mcp`.
+2. In Claude Code, run `/mcp`, pick `phronesis` and choose Authenticate.
+3. The client calls `/mcp`, gets `401` with
+   `WWW-Authenticate: Bearer resource_metadata="<issuer>/.well-known/oauth-protected-resource"`,
+   reads that RFC 9728 document to find the authorization server, and
+   registers itself against `/oauth/register` (RFC 7591).
 4. Your browser opens the phronesis sign-in page if you are signed out,
    then a consent page that names the client (marked "unverified": the
    name is self-asserted), where it sends you back to, and the access it

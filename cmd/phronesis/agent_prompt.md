@@ -1,0 +1,35 @@
+Set up phronesis (a self-hosted Markdown wiki) on this machine and connect it to you over MCP. Work step by step and check each step before the next.
+
+Read these docs first, and follow them where they differ from this prompt:
+- Configuration (all PHRONESIS_* variables): https://raw.githubusercontent.com/dhanesh/phronesis/{{DOCS_REF}}/README.md (section "Configuration")
+- OAuth + MCP setup: https://raw.githubusercontent.com/dhanesh/phronesis/{{DOCS_REF}}/docs/admin-guide.md (section "OAuth + MCP setup")
+- This setup guide: https://raw.githubusercontent.com/dhanesh/phronesis/{{DOCS_REF}}/docs/agent-setup.md
+- If phronesis is installed, `phronesis -help` lists every variable with its default.
+
+1. Install. Run `phronesis -version`. If the command is missing, install it with Homebrew (macOS or Linux): `brew install --cask dhanesh/tap/phronesis`. Without Homebrew, download the archive for this OS and CPU from https://github.com/dhanesh/phronesis/releases/latest and put the `phronesis` binary on PATH.
+
+2. Pick a home. Ask me for a data directory; default to ~/phronesis. Create it. All data (pages, database, keys) goes there, so use absolute paths in step 4: the built-in defaults are relative to the current directory.
+
+3. Pick a free port. Start at 8090 and go up until nothing listens on it (`lsof -nP -iTCP:<port> -sTCP:LISTEN` prints nothing). Do not use 8080 without checking; other tools often hold it.
+
+4. Write the config to <data dir>/phronesis.env with mode 600:
+   PHRONESIS_ADDR=127.0.0.1:<port>
+   PHRONESIS_OAUTH_ENABLED=1
+   PHRONESIS_OAUTH_ISSUER=http://127.0.0.1:<port>
+   PHRONESIS_ADMIN_PASSWORD=<generate one: openssl rand -base64 18>
+   PHRONESIS_PAGES_DIR=<data dir>/pages
+   PHRONESIS_STORE_PATH=<data dir>/phronesis.db
+   PHRONESIS_BLOB_DIR=<data dir>/blobs
+   PHRONESIS_AUDIT_LOG=<data dir>/audit.log
+   PHRONESIS_OAUTH_KEY_PATH=<data dir>/oauth-key.pem
+   The issuer must be the exact origin MCP clients use (same host and port as PHRONESIS_ADDR). Never print the password in chat; tell me which file holds it.
+
+5. Start it in the background and keep the log:
+   cd <data dir> && set -a && . ./phronesis.env && set +a && nohup phronesis > phronesis.log 2>&1 & echo $! > phronesis.pid
+   Wait until `phronesis -healthcheck http://127.0.0.1:<port>/api/health` exits 0 (up to 15 seconds). If it fails, read phronesis.log and fix the cause. "address already in use" means go back to step 3.
+
+6. Connect MCP. For Claude Code: `claude mcp add --transport http phronesis http://127.0.0.1:<port>/mcp` (for other MCP clients, add an HTTP server with that URL). Then ask me to authorize it: in Claude Code I run /mcp, pick phronesis and choose Authenticate. My browser opens phronesis; I sign in as admin with the password from phronesis.env and click Approve. Wait for me to confirm.
+
+7. Verify. Through the phronesis MCP tools: call list_pages, then write_page with name "welcome" and a short Markdown body, then read_page "welcome" and check the body came back. Ask me to open http://127.0.0.1:<port>/ and confirm I see the page.
+
+8. Report: the URL, the data directory, the file that holds the password, the log file, how to stop it (`kill $(cat <data dir>/phronesis.pid)`) and how to start it again (the command from step 5). Mention that sign-in sessions and MCP authorizations are kept in memory: after a restart I sign in again and re-run /mcp Authenticate.

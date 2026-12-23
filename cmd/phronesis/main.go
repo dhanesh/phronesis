@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -37,10 +40,48 @@ var (
 // Satisfies: O5, RT-12.1, INT-10
 const drainTimeout = 30 * time.Second
 
+// agentPrompt is printed by -agent-prompt. docs/agent-setup.md carries the
+// same text (TestAgentPromptMatchesDocs keeps them in step).
+//
+//go:embed agent_prompt.md
+var agentPrompt string
+
+// renderAgentPrompt fills in the docs ref for this build (release tag, or
+// main for dev builds).
+func renderAgentPrompt(version string) string {
+	return strings.ReplaceAll(agentPrompt, "{{DOCS_REF}}", app.DocsRef(version))
+}
+
+// stderrIsTerminal reports whether a person is likely watching stderr, so
+// the start-up banner goes to terminals and not to container log pipelines
+// (which still get the structured "listening" line).
+func stderrIsTerminal() bool {
+	fi, err := os.Stderr.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
+}
+
 func main() {
 	showVersion := flag.Bool("version", false, "print version information and exit")
 	healthcheck := flag.String("healthcheck", "", "GET <url> (e.g. http://127.0.0.1:8080/api/readyz) and exit 0 on 200; for container health checks in images without curl")
+	showAgentPrompt := flag.Bool("agent-prompt", false, "print a prompt that has an AI agent install, start and connect phronesis over MCP, then exit")
+	flag.Usage = func() {
+		app.WriteUsage(flag.CommandLine.Output(), version, flag.PrintDefaults)
+	}
+	// An explicit -h/-help is a request, not an error: print to stdout so
+	// `phronesis -help | less` works, and exit 0.
+	for _, a := range os.Args[1:] {
+		if a == "-h" || a == "-help" || a == "--help" || a == "--h" {
+			flag.CommandLine.SetOutput(os.Stdout)
+			flag.Usage()
+			return
+		}
+	}
 	flag.Parse()
+
+	if *showAgentPrompt {
+		fmt.Print(renderAgentPrompt(version))
+		return
+	}
 
 	if *healthcheck != "" {
 		client := &http.Client{Timeout: 5 * time.Second}
@@ -85,11 +126,17 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	slog.Info("listening",
-		slog.String("version", version),
-		slog.String("addr", cfg.Addr),
-	)
-	if err := server.Serve(ctx, drainTimeout); err != nil {
+	ready := func(addr net.Addr) {
+		slog.Info("listening",
+			slog.String("version", version),
+			slog.String("addr", addr.String()),
+			slog.String("url", app.BrowseURL(cfg.PublicURL, addr)),
+		)
+		if stderrIsTerminal() {
+			fmt.Fprint(os.Stderr, app.StartupBanner(cfg, addr, version))
+		}
+	}
+	if err := server.ServeReady(ctx, drainTimeout, ready); err != nil {
 		slog.Error("serve", slog.String("err", err.Error()))
 		os.Exit(1)
 	}
