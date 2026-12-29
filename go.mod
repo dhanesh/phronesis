@@ -7,7 +7,7 @@ toolchain go1.26.12
 tool honnef.co/go/tools/cmd/staticcheck
 
 require (
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 	modernc.org/sqlite v1.64.0
 )
 
