@@ -82,3 +82,41 @@ func TestHandleJWKSPublishesPublicKey(t *testing.T) {
 		t.Errorf("alg = %q; want RS256", doc.Keys[0]["alg"])
 	}
 }
+
+// An MCP client that hits /mcp without a token must be able to find the
+// authorization server: the 401 names the RFC 9728 metadata URL, and that
+// URL (with or without the /mcp suffix) returns JSON, not the SPA shell.
+func TestMCPUnauthenticatedPointsAtProtectedResourceMetadata(t *testing.T) {
+	s := newMCPServer(t) // issuer http://wiki.test
+	h := s.HTTP().Handler
+
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("/mcp without token: status = %d; want 401", rec.Code)
+	}
+	want := `Bearer resource_metadata="http://wiki.test/.well-known/oauth-protected-resource", scope="read write"`
+	if got := rec.Header().Get("WWW-Authenticate"); got != want {
+		t.Fatalf("WWW-Authenticate = %q; want %q", got, want)
+	}
+
+	for _, path := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status = %d; want 200", path, rec.Code)
+		}
+		var doc struct {
+			Resource             string   `json:"resource"`
+			AuthorizationServers []string `json:"authorization_servers"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+			t.Fatalf("%s: not JSON: %v: %.80s", path, err, rec.Body.String())
+		}
+		if doc.Resource != "http://wiki.test/mcp" || len(doc.AuthorizationServers) != 1 || doc.AuthorizationServers[0] != "http://wiki.test" {
+			t.Fatalf("%s: doc = %+v", path, doc)
+		}
+	}
+}

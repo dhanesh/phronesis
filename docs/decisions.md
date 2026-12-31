@@ -174,3 +174,26 @@ resume or context compaction.
   fails without it. flake-monitor had measured 0 specs on every run (no
   `actions: read`, no results.json in the artifact, nested suites not
   walked); all three fixed so the 5% alert can fire. Undo: revert the PR.
+- **Self-describing CLI + agent setup prompt (user: "open the PR and add
+  agent prompt to setup everything plus the mcp", "the startup should have
+  the url the user can click", "there should be docs that it asks to
+  refer", 2026-12-23).** `-help` lists all 25 `PHRONESIS_*` variables
+  from one registry (`internal/app/envhelp.go`); tests fail when the code
+  reads a variable the registry lacks or a listed default drifts from
+  `LoadConfig`. The server binds before it logs `listening`, and a port in
+  use gets a `PHRONESIS_ADDR` hint. The start-up banner (URL, sign-in,
+  pages dir, MCP) prints only when stderr is a terminal; containers keep
+  the structured line, which now carries `url=` (Jev: reversible, 0.86).
+  The agent prompt is embedded (`phronesis -agent-prompt`) and mirrored in
+  `docs/agent-setup.md` (a test keeps them identical); it points the agent
+  at the README, admin guide and setup doc, pinned to the release tag.
+  Found while verifying: `/.well-known/oauth-protected-resource` returned
+  the SPA's HTML and `/mcp` 401s had no `WWW-Authenticate`, so the
+  discovery the MCP spec requires was missing (Claude Code still showed
+  "Needs authentication" on the old binary, so it may fall back; not
+  proven either way). Added RFC 9728 metadata and the header, with
+  `scope="read write"`: a client that requests no scope gets a read-only
+  grant and every write_page fails (checked: no scope or `read` -> viewer,
+  `read write` or `write` -> editor). Consent still caps at the user's
+  role. Commit type `feat` (Jev: choice feat, 1.0), so the release is
+  v0.2.0, not the v0.1.3 first mentioned. Undo: revert the PR.

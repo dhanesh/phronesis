@@ -48,6 +48,30 @@ func (s *Server) handleOAuthMetadata(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// handleProtectedResourceMetadata serves RFC 9728 protected-resource
+// metadata for the MCP transport at /.well-known/oauth-protected-resource
+// (and the /mcp-suffixed spelling). MCP clients read it after the 401
+// from /mcp to find the authorization server; without it the SPA
+// catch-all answered with HTML and standard clients could not start
+// the OAuth flow.
+func (s *Server) handleProtectedResourceMetadata(w http.ResponseWriter, r *http.Request) {
+	if s.oauth == nil {
+		writeError(w, http.StatusServiceUnavailable, "oauth is not configured")
+		return
+	}
+	if r.Method != http.MethodGet {
+		methodNotAllowed(w)
+		return
+	}
+	iss := stripTrailingSlash(s.oauth.issuer)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"resource":                 iss + "/mcp",
+		"authorization_servers":    []string{iss},
+		"scopes_supported":         []string{"read", "write"},
+		"bearer_methods_supported": []string{"header"},
+	})
+}
+
 // handleJWKS serves /.well-known/jwks.json — the public side of the
 // signing key. MCP clients (and any verifier built on the existing
 // internal/auth/oidc.RS256Verifier) can fetch this URL and validate

@@ -25,6 +25,22 @@ This repository implements:
 Git sync to a remote, CLI automation, and a `/metrics` Prometheus
 endpoint are still unimplemented — see "Known Limitations" below.
 
+## Get started
+
+```bash
+brew install --cask dhanesh/tap/phronesis     # macOS / Linux; or a release archive
+PHRONESIS_ADDR=127.0.0.1:8090 PHRONESIS_PAGES_DIR=~/wiki phronesis
+```
+
+On start-up the server prints the URL to open, how to sign in, where
+pages live and whether MCP is on. `phronesis -help` lists every
+environment variable with its default. Relative default paths
+(`./data/...`) resolve against the directory you start it from.
+
+To have an AI agent install phronesis, start it with MCP and connect
+itself, paste the prompt from `phronesis -agent-prompt` (or
+[docs/agent-setup.md](docs/agent-setup.md)) into the agent.
+
 ## Architecture
 
 ### Backend
@@ -186,7 +202,8 @@ npm run build       # also covered by: make build
 ## Configuration
 
 The backend reads these environment variables. Sensible defaults are
-baked in; override only when needed. Operational tuning details
+baked in; override only when needed. `phronesis -help` prints the same
+list with each default. Operational tuning details
 (rate limits, retention, snapshots, OIDC, OAuth) and the admin
 workflow live in [`docs/admin-guide.md`](docs/admin-guide.md).
 
@@ -217,7 +234,7 @@ workflow live in [`docs/admin-guide.md`](docs/admin-guide.md).
 ### OAuth + MCP
 
 - `PHRONESIS_OAUTH_ENABLED`: mounts the OAuth 2.1 server + MCP transport
-- `PHRONESIS_OAUTH_ISSUER`: canonical iss URL clients can reach (required when enabled)
+- `PHRONESIS_OAUTH_ISSUER`: canonical iss URL clients can reach (required when enabled); the MCP endpoint is `<issuer>/mcp`
 - `PHRONESIS_OAUTH_KEY_PATH`: RSA signing key path; auto-generated on first start, default `./data/oauth-key.pem`
 
 ### Rate limiting (code defaults, not env-tunable yet)
@@ -253,6 +270,7 @@ The next meaningful steps are:
 
 ## Documentation index
 
+- [`docs/agent-setup.md`](docs/agent-setup.md) — prompt that has an AI agent install phronesis and connect it over MCP
 - [`docs/markdown-dialect.md`](docs/markdown-dialect.md) — supported Markdown syntax with examples
 - [`docs/BETA.md`](docs/BETA.md) — beta release notes, known limits, feedback
 - [`docs/deploy.md`](docs/deploy.md) — Docker Compose, Helm, OIDC providers, backups

@@ -11,7 +11,7 @@
 // and are listed in "artifacts" so the caller can pass them to
 // verify_evidence.py record --artifact.
 import { createRequire } from 'node:module';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
@@ -510,7 +510,18 @@ const features = {
   // Needs an instance launched with --oauth.
   async 'mcp-oauth'(browser) {
     const anon = await browser.newContext({ baseURL: BASE });
-    const meta = await (await anon.request.get('/.well-known/oauth-authorization-server')).json();
+    // What a spec-following MCP client does first: call /mcp with no token,
+    // read the RFC 9728 metadata the 401 points at, then the authorization
+    // server it names.
+    const bare = await anon.request.post('/mcp', { data: { jsonrpc: '2.0', id: 0, method: 'initialize' } });
+    const wwwAuth = bare.headers()['www-authenticate'] ?? '';
+    const rmURL = (wwwAuth.match(/resource_metadata="([^"]+)"/) ?? [])[1];
+    check('mcp_401_points_at_resource_metadata', bare.status() === 401 && rmURL === `${BASE}/.well-known/oauth-protected-resource` && wwwAuth.includes('scope="read write"'), `${bare.status()} ${wwwAuth}`);
+    const rmRes = await anon.request.get(rmURL ?? '/.well-known/oauth-protected-resource');
+    const rm = await rmRes.json().catch(() => null);
+    save('protected-resource-metadata.json', rm ?? (await rmRes.text()));
+    check('protected_resource_metadata', rm?.resource === `${BASE}/mcp` && rm?.authorization_servers?.[0] === BASE, JSON.stringify(rm).slice(0, 200));
+    const meta = await (await anon.request.get(`${rm?.authorization_servers?.[0] ?? BASE}/.well-known/oauth-authorization-server`)).json();
     save('oauth-metadata.json', meta);
     check('discovery_metadata', meta.issuer === BASE && meta.code_challenge_methods_supported?.includes('S256'), meta.issuer);
     const redirectURI = 'http://127.0.0.1:8976/callback';
@@ -583,6 +594,53 @@ const features = {
     check('mcp_echo_call', JSON.stringify(echo).includes(`hi-${stamp}`), JSON.stringify(echo).slice(0, 200));
     const noTok = await mcpClient.request.post('/mcp', { data: { jsonrpc: '2.0', id: 9, method: 'tools/list' } });
     check('mcp_rejects_without_token', noTok.status() === 401, noTok.status());
+  },
+
+  // cli-startup: the binary a user runs. -help lists every variable,
+  // -agent-prompt prints the setup prompt, a busy port fails with a hint
+  // and no "listening" line, and a good start logs the URL to open, which
+  // serves the UI. The instance only provides a port that is already held.
+  async 'cli-startup'() {
+    const bin = path.join(ROOT, 'phronesis');
+    const help = spawnSync(bin, ['-help'], { encoding: 'utf8' });
+    save('help.txt', help.stdout + help.stderr);
+    const names = [...new Set((help.stdout.match(/PHRONESIS_[A-Z0-9_]+/g) ?? []))];
+    check('help_exit_0_on_stdout', help.status === 0 && help.stdout.includes('Environment variables'), `exit ${help.status}`);
+    check('help_lists_variables_with_defaults', names.length >= 25 && help.stdout.includes('(default ":8080")') && help.stdout.includes('PHRONESIS_OAUTH_ISSUER'), `${names.length} names`);
+    check('help_links_docs', help.stdout.includes('docs/agent-setup.md'));
+
+    const prompt = spawnSync(bin, ['-agent-prompt'], { encoding: 'utf8' });
+    save('agent-prompt.txt', prompt.stdout);
+    check('agent_prompt_printed', prompt.status === 0 && prompt.stdout.includes('/docs/admin-guide.md') && prompt.stdout.includes('claude mcp add'), `exit ${prompt.status}`);
+
+    const scratch = path.join(ART, `data-${stamp}`);
+    const env = { ...process.env, PHRONESIS_PAGES_DIR: path.join(scratch, 'pages'), PHRONESIS_STORE_PATH: path.join(scratch, 'phronesis.db'),
+      PHRONESIS_BLOB_DIR: path.join(scratch, 'blobs'), PHRONESIS_AUDIT_LOG: path.join(scratch, 'audit.log'), PHRONESIS_ADMIN_PASSWORD: 'verify-cli-pw' };
+    const busy = spawnSync(bin, [], { encoding: 'utf8', env: { ...env, PHRONESIS_ADDR: `127.0.0.1:${PORT}` }, timeout: 15000 });
+    save('busy-port.log', busy.stderr);
+    check('busy_port_exits_nonzero_with_hint', busy.status === 1 && busy.stderr.includes('address already in use') && busy.stderr.includes('PHRONESIS_ADDR'), `exit ${busy.status}`);
+    check('busy_port_never_says_listening', !busy.stderr.includes('msg=listening'));
+
+    const child = spawn(bin, [], { env: { ...env, PHRONESIS_ADDR: '127.0.0.1:0' } });
+    let log = '';
+    child.stderr.on('data', (d) => { log += d; });
+    let url = null;
+    for (let i = 0; i < 75 && !url; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      url = (log.match(/msg=listening .*url=(http:\/\/127\.0\.0\.1:\d+\/)/) ?? [])[1] ?? null;
+    }
+    let status = 0, body = '';
+    if (url) {
+      const res = await fetch(url);
+      status = res.status;
+      body = await res.text();
+    }
+    child.kill('SIGTERM');
+    await new Promise((r) => child.once('exit', r));
+    save('start.log', log);
+    check('start_logs_resolved_url', !!url, url ?? log.slice(-300));
+    check('start_url_serves_ui', status === 200 && /<html/i.test(body), status);
+    check('no_banner_when_not_a_terminal', !log.includes('is running'));
   },
 };
 

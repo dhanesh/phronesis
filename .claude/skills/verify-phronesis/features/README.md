@@ -14,5 +14,6 @@ One file per user-facing feature, in sweep order. Drive each with `node "$SKILL/
 - [mcp-oauth](mcp-oauth.md) — Connect an MCP client with OAuth 2.1 + PKCE
 - [page-delete-rename](page-delete-rename.md) — Rename and delete pages from the command palette
 - [mcp-wiki-tools](mcp-wiki-tools.md) — Agents list, read, write and search pages over MCP
+- [cli-startup](cli-startup.md) — Run the binary, read -help, open the printed URL
 - [deploy-compose](deploy-compose.md) — Run phronesis + Dex SSO with Docker Compose
 - [deploy-helm](deploy-helm.md) — Install the Helm chart with Dex SSO on Kubernetes
